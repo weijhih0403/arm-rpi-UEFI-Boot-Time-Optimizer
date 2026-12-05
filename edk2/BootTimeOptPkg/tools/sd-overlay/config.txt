@@ -1,0 +1,18 @@
+# Raspberry Pi 4 / 400 — UEFI (edk2-platforms RPi4) boot overlay
+# Place next to RPI_EFI.fd on the FAT boot partition.
+
+arm_64bit=1
+enable_uart=1
+# Prefer PL011 UART on GPIO 14/15 for serial measurement CSV
+dtoverlay=disable-bt
+core_freq_min=500
+
+# Device tree used by VideoCore before UEFI takes over
+device_tree_address=0x1f0000
+device_tree_end=0x200000
+
+# Load UEFI firmware image built as RPI_EFI.fd
+armstub=RPI_EFI.fd
+disable_commandline_tags=1
+disable_overscan=1
+device_tree=bcm2711-rpi-4-b.dtb

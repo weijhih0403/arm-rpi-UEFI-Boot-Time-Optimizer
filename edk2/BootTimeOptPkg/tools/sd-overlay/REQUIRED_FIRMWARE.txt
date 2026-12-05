@@ -1,0 +1,22 @@
+Raspberry Pi firmware files required on the FAT boot partition
+(alongside RPI_EFI.fd and config.txt from this project)
+
+Source: https://github.com/raspberrypi/firmware  (branch: master, directory: boot/)
+
+Minimum for Pi 4 / 400:
+  bootcode.bin
+  start4.elf
+  fixup4.dat
+  bcm2711-rpi-4-b.dtb
+  (Pi 400 also: bcm2711-rpi-400.dtb)
+
+Recommended extras:
+  overlays/          (directory; at least disable-bt.dtbo if used by config.txt)
+  start4x.elf / fixup4x.dat   (optional, depending on firmware set)
+  config.txt          (this project provides tools/sd-overlay/config.txt)
+  cmdline.txt         (this project provides a minimal stub)
+
+This project provides:
+  RPI_EFI.fd          (built from edk2-platforms RPi4 + BootTimeOptPkg)
+  EFI/BOOT/BOOTAA64.EFI  (= BootTimeDump.efi for automated measurement)
+  BootTimeDashboard.efi  (optional interactive UI)

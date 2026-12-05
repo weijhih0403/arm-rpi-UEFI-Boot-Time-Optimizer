@@ -1,0 +1,29 @@
+# Build artifacts
+edk2/Build/
+edk2/Conf/
+edk2/BootTimeOptPkg/results/
+
+# Firmware and binaries
+*.fd
+*.efi
+*.rom
+*.bin
+*.obj
+*.pdb
+*.map
+
+# Local docs (keep on disk, do not publish)
+edk2/BootTimeOptPkg/docs/
+
+# Logs and temp
+*.log
+*.tmp
+*.cache
+*.pyc
+__pycache__/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

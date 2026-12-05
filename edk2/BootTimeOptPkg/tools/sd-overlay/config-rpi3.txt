@@ -1,0 +1,11 @@
+# Raspberry Pi 3B / 3B+ — UEFI (edk2-platforms RPi3) boot overlay
+arm_64bit=1
+enable_uart=1
+dtoverlay=disable-bt
+core_freq_min=250
+device_tree_address=0x1f0000
+device_tree_end=0x200000
+armstub=RPI_EFI.fd
+disable_commandline_tags=1
+disable_overscan=1
+device_tree=bcm2710-rpi-3-b.dtb

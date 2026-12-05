@@ -1,0 +1,53 @@
+## @file
+#  UEFI application to dump boot-time metrics.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#  【中文說明】BootTimeDump 是 UEFI 應用程式（像 C 的 main，進入點為 UefiMain）：
+#  讀出 NVRAM 裡的開機計時資料並印成 CSV，最後呼叫 ExitBootServices 讓 Profiler 記錄最後階段。
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = BootTimeDump
+  FILE_GUID                      = 7C8D9E10-B2A3-4F5E-9C8D-1A2B3C4D5E6F
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 0.1
+  ENTRY_POINT                    = UefiMain
+
+#
+# VALID_ARCHITECTURES           = AARCH64 X64
+#
+
+[Sources]
+  BootTimeDump.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  BootTimeOptPkg/BootTimeOptPkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  MemoryAllocationLib
+  BaseLib
+  BaseMemoryLib
+  PrintLib
+  DebugLib
+  PcdLib
+  BootTimeBdsProbeLib
+  TimerLib
+
+[Guids]
+  gBootTimeOptPkgVariableGuid
+
+[Protocols]
+  gEfiBootTimeMeasurementProtocolGuid
+
+[Pcd]
+  gBootTimeOptPkgTokenSpaceGuid.PcdBootTimeOptEnablePolicy
+  gBootTimeOptPkgTokenSpaceGuid.PcdBootTimeOptEnableHotspot
