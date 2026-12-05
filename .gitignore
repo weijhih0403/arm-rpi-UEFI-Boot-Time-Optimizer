@@ -25,6 +25,11 @@ __pycache__/
 # Local SD scratch (binaries / personal backups)
 sd-backup/
 
+# Local flash staging may contain large .fd/.efi (also covered by *.fd/*.efi)
+flash-trace-v1/*.fd
+flash-trace-v1/*.efi
+flash-trace-v1/EFI/
+
 # IDE / OS
 .vscode/
 .idea/

@@ -1,0 +1,45 @@
+## @file
+#  Write boot-trace.csv to the FAT boot volume (microSD).
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = BootTimeTraceExport
+  FILE_GUID                      = C1C2C3C4-D5D6-4E7E-8F90-A1A2A3A4A5A6
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = UefiMain
+
+[Sources]
+  BootTimeTraceExport.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  BootTimeOptPkg/BootTimeOptPkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PrintLib
+  BootTimeTraceLib
+  BootTimeBdsProbeLib
+  HobLib
+  TimerLib
+  PcdLib
+
+[Protocols]
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiLoadedImageProtocolGuid
+  gEfiBootTimeTraceProtocolGuid
+
+[Guids]
+  gBootTimeTraceHobGuid
+  gEfiFileInfoGuid

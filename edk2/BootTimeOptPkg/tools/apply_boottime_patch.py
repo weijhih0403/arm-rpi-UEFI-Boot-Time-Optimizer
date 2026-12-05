@@ -33,6 +33,8 @@ COMPONENTS_BLOCK = """
       PcdLib|MdePkg/Library/DxePcdLib/DxePcdLib.inf
   }
   BootTimeOptPkg/BootTimeDashboard/BootTimeDashboard.inf
+  BootTimeOptPkg/BootTimeTraceDxe/BootTimeTraceDxe.inf
+  BootTimeOptPkg/BootTimeTraceExport/BootTimeTraceExport.inf
 """
 
 FDF_BLOCK = """
@@ -43,11 +45,16 @@ FDF_BLOCK = """
   INF BootTimeOptPkg/BootTimeHotspotDxe/BootTimeHotspotDxe.inf
   INF BootTimeOptPkg/BootTimeDump/BootTimeDump.inf
   INF BootTimeOptPkg/BootTimeDashboard/BootTimeDashboard.inf
+  INF BootTimeOptPkg/BootTimeTraceDxe/BootTimeTraceDxe.inf
+  INF BootTimeOptPkg/BootTimeTraceExport/BootTimeTraceExport.inf
 
 """
 
 PROBE_LINE = (
     "  BootTimeBdsProbeLib|BootTimeOptPkg/Library/BootTimeBdsProbeLib/BootTimeBdsProbeLib.inf"
+)
+TRACE_LINE = (
+    "  BootTimeTraceLib|BootTimeOptPkg/Library/BootTimeTraceLib/BootTimeTraceLib.inf"
 )
 
 
@@ -110,6 +117,24 @@ def patch_dsc(path: pathlib.Path) -> None:
 
     text = add_lib("[LibraryClasses.common.UEFI_APPLICATION]", PROBE_LINE, text)
     text = add_lib("[LibraryClasses.common.DXE_DRIVER]", PROBE_LINE, text)
+    text = add_lib("[LibraryClasses.common.UEFI_APPLICATION]", TRACE_LINE, text)
+    text = add_lib("[LibraryClasses.common.DXE_DRIVER]", TRACE_LINE, text)
+    text = add_lib("[LibraryClasses.common.SEC]", TRACE_LINE, text)
+
+    # Prefer instrumented PeilessSec from BootTimeOptPkg
+    text = text.replace(
+        "ArmPlatformPkg/PeilessSec/PeilessSec.inf",
+        "BootTimeOptPkg/PeilessSec/PeilessSec.inf",
+    )
+
+    if "BootTimeTraceDxe" not in text and "BootTimeProfilerDxe" in text:
+        text = text.replace(
+            "BootTimeOptPkg/BootTimeDashboard/BootTimeDashboard.inf",
+            "BootTimeOptPkg/BootTimeDashboard/BootTimeDashboard.inf\n"
+            "  BootTimeOptPkg/BootTimeTraceDxe/BootTimeTraceDxe.inf\n"
+            "  BootTimeOptPkg/BootTimeTraceExport/BootTimeTraceExport.inf",
+            1,
+        )
 
     path.write_text(text, encoding="utf-8", newline="\n")
     print(f"patched dsc: {path}")
@@ -117,8 +142,24 @@ def patch_dsc(path: pathlib.Path) -> None:
 
 def patch_fdf(path: pathlib.Path) -> None:
     text = path.read_text(encoding="utf-8")
+    text = text.replace(
+        "INF ArmPlatformPkg/PeilessSec/PeilessSec.inf",
+        "INF BootTimeOptPkg/PeilessSec/PeilessSec.inf",
+    )
+    if "BootTimeTraceDxe" not in text and "BootTimeProfilerDxe" in text:
+        text = text.replace(
+            "INF BootTimeOptPkg/BootTimeDashboard/BootTimeDashboard.inf\n",
+            "INF BootTimeOptPkg/BootTimeDashboard/BootTimeDashboard.inf\n"
+            "  INF BootTimeOptPkg/BootTimeTraceDxe/BootTimeTraceDxe.inf\n"
+            "  INF BootTimeOptPkg/BootTimeTraceExport/BootTimeTraceExport.inf\n",
+            1,
+        )
+        path.write_text(text, encoding="utf-8", newline="\n")
+        print(f"patched fdf (trace add): {path}")
+        return
     if "BootTimeProfilerDxe" in text:
-        print(f"skip fdf already patched: {path}")
+        path.write_text(text, encoding="utf-8", newline="\n")
+        print(f"updated peiless path in fdf: {path}")
         return
     marker = "  INF Platform/RaspberryPi/Drivers/LogoDxe/LogoDxe.inf\n"
     if marker not in text:

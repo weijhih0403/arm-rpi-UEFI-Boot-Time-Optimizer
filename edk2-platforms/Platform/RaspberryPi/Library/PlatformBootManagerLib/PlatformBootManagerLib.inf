@@ -40,6 +40,7 @@
   BaseMemoryLib
   BootLogoLib
   BootTimeBdsProbeLib
+  BootTimeTraceLib
   CapsuleLib
   DebugLib
   DevicePathLib

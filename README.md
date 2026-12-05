@@ -186,31 +186,50 @@ dmpstore LastSuccessfulBootOption -guid 8a245d0d-4d47-4f6f-947f-38650ec86a20 > f
 
 ---
 
+## Raspberry Pi 4B 開機路徑追蹤（Boot Trace）
+
+第一版驗收：**無 HDMI／無 UART**，開機後在 microSD 根目錄產生 `boot-trace.csv`。
+
+完整說明（路徑、七階段、**韌體／FV／記憶體位址**、時間線）：[docs/BOOT_TRACE.md](docs/BOOT_TRACE.md)  
+實機原始 CSV：[sd-results/trace-20261205-115223/boot-trace.csv](sd-results/trace-20261205-115223/boot-trace.csv)
+
+快速用法：
+
+1. 建置含追蹤的 `RPI_EFI.fd` 與 `BootTimeTraceExport.efi`  
+2. 將 `BootTimeTraceExport.efi` 複製為 `EFI/BOOT/BOOTAA64.EFI`  
+3. Pi 通電 → 斷電拔卡 → 讀 `boot-trace.csv`
+
+### 實機位址摘要（2026-12-05）
+
+| 項目 | 值 |
+|---|---|
+| FD（`RPI_EFI.fd`） | base **`0x00000000`**, size **`0x003E0000`** |
+| FV | base **`0x00020000`**, size **`0x00390000`** |
+| UEFI region | base **`0x37400000`**, size **`0x04000000`** |
+| Timer | **54 MHz**；ReadyToBoot ≈ **15.0 s**（相對 SEC `C_ENTRY`） |
+
+---
+
 ## 實體 Pi 4 驗證結果（2026-12-05）
 
-硬體：**Raspberry Pi 4**；韌體：`RPI_EFI.fd`（WSL `Build/RPi4/DEBUG_GCC`）；驗證方式：上述 **Shell + microSD 留檔**（無 UART）。
+### A) Boot Trace（Export → `boot-trace.csv`）
 
+見上一節與 [docs/BOOT_TRACE.md](docs/BOOT_TRACE.md)。原始檔：[sd-results/trace-20261205-115223/](sd-results/trace-20261205-115223/)
+
+### B) NVRAM／Shell 留檔（較早一輪）
+
+硬體：**Raspberry Pi 4**；驗證方式：**Shell + microSD 留檔**（無 UART）。  
 原始 `dmpstore` 輸出：[sd-results/20261205-113936/](sd-results/20261205-113936/)
 
 | 檔案 | 結果 |
 |---|---|
-| `uefi-check.txt` | `UEFI Shell started` → Shell／`startup.nsh` 有執行 |
-| `uefi-summary.txt` | 找到 `BootTimeSummary`（簽名 `BTO1`，Version 2） |
-| `uefi-bds.txt` | 找到 `BootTimeBdsBreakdown`（簽名 `BTBD`，Version 3） |
+| `uefi-check.txt` | `UEFI Shell started` |
+| `uefi-summary.txt` | 找到 `BootTimeSummary`（`BTO1`） |
+| `uefi-bds.txt` | 找到 `BootTimeBdsBreakdown`（`BTBD`） |
 | `uefi-last-bootopt.txt` | `LastSuccessfulBootOption = 1` |
-| `uefi-hotspot.txt` | 本輪未寫入（baseline／未開完整 Hotspot 收集時正常） |
-| `uefi-last-complete.txt` | 本輪無（Shell 開機未走到 ExitBootServices） |
+| `uefi-hotspot.txt` / `uefi-last-complete.txt` | 本輪未寫入／無 EBS |
 
-**BootTimeSummary 解讀（Shell 開機當次，階段旗標 = EndOfDxe \| ReadyToBoot）：**
-
-| 區間 | 約略時間 |
-|---|---|
-| Entry → EndOfDxe | **~5.25 s** |
-| EndOfDxe → ReadyToBoot | **~8.17 s** |
-| Entry → ReadyToBoot | **~13.42 s** |
-
-結論：實體機上 Profiler／BDS 打點與 NVRAM 寫回正常。含 ExitBootServices 的完整摘要需再跑 Dump 輪後讀 `BootTimeLastCompleteSummary`。
-
+**BootTimeSummary（Shell 當次）：** Entry→EndOfDxe ≈ **5.25 s**；EndOfDxe→ReadyToBoot ≈ **8.17 s**；Entry→ReadyToBoot ≈ **13.42 s**。
 ---
 
 ## 運作方式

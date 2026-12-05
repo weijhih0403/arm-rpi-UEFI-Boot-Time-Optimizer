@@ -14,6 +14,7 @@
 
 #include <Library/BootLogoLib.h>
 #include <Library/BootTimeBdsProbeLib.h>
+#include <Library/BootTimeTraceLib.h>
 #include <Library/CapsuleLib.h>
 #include <Library/DevicePathLib.h>
 #include <Library/HobLib.h>
@@ -664,7 +665,21 @@ PlatformBootManagerBeforeConsole (
   //
   // Signal EndOfDxe PI Event（量測起點：之後才是 ConsolePrep 子步驟）
   //
+  BootTimeTraceRecord (
+    BootTimeTraceStageBds,
+    "EOD_SIGNAL",
+    0,
+    0,
+    "PlatformBm about to EfiEventGroupSignal EndOfDxe"
+    );
   EfiEventGroupSignal (&gEfiEndOfDxeEventGroupGuid);
+  BootTimeTraceRecord (
+    BootTimeTraceStageBds,
+    "EOD_SIGNALLED",
+    0,
+    0,
+    "PlatformBm EndOfDxe signal returned (drivers notified)"
+    );
   BootTimeBdsMarkEndOfDxe ();
 
   //
@@ -842,12 +857,26 @@ PlatformBootManagerAfterConsole (
   //
   // Connect devices (Boot Discovery Policy) — 對應 CSV 的 ConnectAllNs
   //
+  BootTimeTraceRecord (
+    BootTimeTraceStageBds,
+    "CONNECT_BEGIN",
+    0,
+    0,
+    "PlatformBm begin device connect / BootDiscoveryPolicy"
+    );
   BootTimeBdsBeginConnect ();
   Status = BootDiscoveryPolicyHandler ();
   if (EFI_ERROR(Status)) {
     DEBUG ((DEBUG_INFO, "Error applying Boot Discovery Policy:%r\n", Status));
   }
   BootTimeBdsEndConnect ();
+  BootTimeTraceRecord (
+    BootTimeTraceStageBds,
+    "CONNECT_END",
+    0,
+    0,
+    "PlatformBm device connect finished"
+    );
 
   //
   // Refresh boot options — 對應 CSV 的 RefreshBootOptionsNs
@@ -855,6 +884,13 @@ PlatformBootManagerAfterConsole (
   BootTimeBdsBeginRefresh ();
   EfiBootManagerRefreshAllBootOption ();
   BootTimeBdsEndRefresh ();
+  BootTimeTraceRecord (
+    BootTimeTraceStageBds,
+    "REFRESH_BOOT",
+    0,
+    0,
+    "PlatformBm RefreshAllBootOption done"
+    );
 
   Status = gBS->LocateProtocol (&gEsrtManagementProtocolGuid, NULL, (VOID**)&EsrtManagement);
   if (!EFI_ERROR (Status)) {

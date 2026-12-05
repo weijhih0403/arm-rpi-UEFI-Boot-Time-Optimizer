@@ -1,0 +1,50 @@
+## @file
+#  DXE boot-path tracer (LoadedImage / EndOfDxe / ReadyToBoot / EBS).
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = BootTimeTraceDxe
+  FILE_GUID                      = B0B1B2B3-C4C5-4D6D-8E8F-909192939495
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = BootTimeTraceDxeEntryPoint
+
+[Sources]
+  BootTimeTraceDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  BootTimeOptPkg/BootTimeOptPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  DevicePathLib
+  MemoryAllocationLib
+  PrintLib
+  BootTimeTraceLib
+  HobLib
+  TimerLib
+
+[Protocols]
+  gEfiLoadedImageProtocolGuid
+  gEfiBootTimeTraceProtocolGuid
+
+[Guids]
+  gEfiEndOfDxeEventGroupGuid
+  gEfiEventReadyToBootGuid
+  gEfiEventExitBootServicesGuid
+  gEfiGlobalVariableGuid
+  gBootTimeTraceHobGuid
+
+[Depex]
+  TRUE

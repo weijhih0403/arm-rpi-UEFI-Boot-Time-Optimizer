@@ -1,0 +1,33 @@
+## @file
+#  Boot-path trace helper (SEC + DXE).
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = BootTimeTraceLib
+  FILE_GUID                      = A1B2C3D4-E5F6-4789-ABCD-112233445566
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = BootTimeTraceLib
+  CONSTRUCTOR                    = BootTimeTraceLibConstructor
+
+[Sources]
+  BootTimeTraceLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  BootTimeOptPkg/BootTimeOptPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  HobLib
+  PcdLib
+  TimerLib
+
+[Guids]
+  gBootTimeTraceHobGuid
