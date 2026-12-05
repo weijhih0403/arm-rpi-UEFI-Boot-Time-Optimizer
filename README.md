@@ -159,9 +159,57 @@ Pi 3 請把 `config.txt` 換成 `sd-overlay/config-rpi3.txt`，並確認 DTB 檔
   -OptimizedStatsCsv ...\optimized_stats.csv -OutputDir <out>
 ```
 
-### E. 互動 Dashboard
+### E. 無序列埠：用 microSD 留檔驗證（實體 Pi）
+
+不必接 UART 也可確認韌體與 NVRAM 量測有跑起來：
+
+1. **Dump 輪**：`EFI\BOOT\BOOTAA64.EFI` = `BootTimeDump.efi`，通電約 1 分鐘後斷電（會停在 ExitBootServices，屬正常）。  
+2. **Shell 輪**：換成建置產物的 `Shell.efi` 為 `BOOTAA64.EFI`，並在同目錄放 `startup.nsh`（檔名不可多 `.txt`）：
+
+```text
+map -r
+echo UEFI Shell started > fs0:\uefi-check.txt
+dmpstore BootTimeSummary -guid 8a245d0d-4d47-4f6f-947f-38650ec86a20 > fs0:\uefi-summary.txt
+dmpstore BootTimeBdsBreakdown -guid 8a245d0d-4d47-4f6f-947f-38650ec86a20 > fs0:\uefi-bds.txt
+dmpstore BootTimeHotspotLog -guid 8a245d0d-4d47-4f6f-947f-38650ec86a20 > fs0:\uefi-hotspot.txt
+dmpstore BootTimeLastCompleteSummary -guid 8a245d0d-4d47-4f6f-947f-38650ec86a20 > fs0:\uefi-last-complete.txt
+dmpstore LastSuccessfulBootOption -guid 8a245d0d-4d47-4f6f-947f-38650ec86a20 > fs0:\uefi-last-bootopt.txt
+```
+
+> `dmpstore` **必須**帶本套件 GUID（`8a245d0d-…`）。若省略 `-guid`，會查到 EFI Global Variable 而誤報找不到。
+
+3. 再開機約 1 分鐘，取卡回 Windows，看 SD 根目錄的 `uefi-*.txt`。
+
+### F. 互動 Dashboard
 
 不要用 Dump 當預設開機時，進 UEFI Shell 執行 `BootTimeDashboard.efi`。
+
+---
+
+## 實體 Pi 4 驗證結果（2026-12-05）
+
+硬體：**Raspberry Pi 4**；韌體：`RPI_EFI.fd`（WSL `Build/RPi4/DEBUG_GCC`）；驗證方式：上述 **Shell + microSD 留檔**（無 UART）。
+
+原始 `dmpstore` 輸出：[sd-results/20261205-113936/](sd-results/20261205-113936/)
+
+| 檔案 | 結果 |
+|---|---|
+| `uefi-check.txt` | `UEFI Shell started` → Shell／`startup.nsh` 有執行 |
+| `uefi-summary.txt` | 找到 `BootTimeSummary`（簽名 `BTO1`，Version 2） |
+| `uefi-bds.txt` | 找到 `BootTimeBdsBreakdown`（簽名 `BTBD`，Version 3） |
+| `uefi-last-bootopt.txt` | `LastSuccessfulBootOption = 1` |
+| `uefi-hotspot.txt` | 本輪未寫入（baseline／未開完整 Hotspot 收集時正常） |
+| `uefi-last-complete.txt` | 本輪無（Shell 開機未走到 ExitBootServices） |
+
+**BootTimeSummary 解讀（Shell 開機當次，階段旗標 = EndOfDxe \| ReadyToBoot）：**
+
+| 區間 | 約略時間 |
+|---|---|
+| Entry → EndOfDxe | **~5.25 s** |
+| EndOfDxe → ReadyToBoot | **~8.17 s** |
+| Entry → ReadyToBoot | **~13.42 s** |
+
+結論：實體機上 Profiler／BDS 打點與 NVRAM 寫回正常。含 ExitBootServices 的完整摘要需再跑 Dump 輪後讀 `BootTimeLastCompleteSummary`。
 
 ---
 

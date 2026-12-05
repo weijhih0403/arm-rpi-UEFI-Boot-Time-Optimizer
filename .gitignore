@@ -22,6 +22,9 @@ edk2/BootTimeOptPkg/docs/
 *.pyc
 __pycache__/
 
+# Local SD scratch (binaries / personal backups)
+sd-backup/
+
 # IDE / OS
 .vscode/
 .idea/
