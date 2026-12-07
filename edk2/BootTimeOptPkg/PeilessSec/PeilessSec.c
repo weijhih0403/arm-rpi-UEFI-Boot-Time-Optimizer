@@ -1,9 +1,21 @@
 /** @file
+  =====================================================================
+  PeilessSec.c ── 樹莓派上的第 1 棒（SEC）＋很多「以前 PEI 會做」的事
+  =====================================================================
+  對照筆記七棒：
+    規格有獨立 PEI；但本平台（RPi4 dsc）用的是 PeilessSec：
+    沒有另跑 PEI Core 長鏈，SEC 裡就建 HOB、記憶體、解壓 FV、載入 DXE Core。
+
+  本檔相對上游多做的事：用 BootTimeTraceRecord 蓋章，回答三問：
+    1) 資源：碼表、FD/FV PCD、UEFI 記憶體區
+    2) 初始化：Arch／Serial／Hob／Memory／Platform／Decompress
+    3) 交接：LoadDxeCoreFromFv → 控制權交給 DXE Core（不會再返回）
+
+  流程地圖：
+    ModuleEntryPoint.S（組合語言）→ CEntryPoint → SecMain → LoadDxeCoreFromFv
 
   Copyright (c) 2011-2017, ARM Limited. All rights reserved.
-
   SPDX-License-Identifier: BSD-2-Clause-Patent
-
 **/
 
 #include "PeilessSec.h"
@@ -51,12 +63,12 @@ GetPlatformPpi (
 }
 
 /**
-  SEC main routine.
+  SecMain：SEC 主流程（多數「PREPI」打卡發生在這裡）。
 
-  @param[in]  UefiMemoryBase  Start of the PI/UEFI memory region
-  @param[in]  StackBase      Start of the stack
-  @param[in]  StartTimeStamp  Timer value at start of execution
-  @param[in]  TransferListBaseAddr  Base address of the Transfer List
+  @param UefiMemoryBase  UEFI 可用記憶體區起點（實機常見 0x37400000）
+  @param StackBase       棧底
+  @param StartTimeStamp  稍早記下的碼表（給 Performance HOB）
+  @param TransferListBaseAddr  Firmware Handoff 清單（本輪常為 0）
 **/
 STATIC
 VOID
@@ -86,9 +98,10 @@ SecMain (
      ((UINT64)(FixedPcdGet64 (PcdFdBaseAddress) + FixedPcdGet32 (PcdFdSize)) <= (UINT64)mSystemMemoryEnd))
     );
 
-  // Initialize the architecture specific bits
+  // 架構相關初始化（快取／例外等，視平台）
   ArchInitialize ();
 
+  /* 打卡：SecMain 已開始；Data0/1＝UEFI 區與棧（資源）。 */
   BootTimeTraceRecord (
     BootTimeTraceStageSec,
     "SEC_MAIN",
@@ -97,7 +110,7 @@ SecMain (
     "PeilessSec.SecMain after ArchInitialize"
     );
 
-  // Initialize the Serial Port
+  // 序列埠：有 UART 時可看字；無 UART 也不影響後面 Trace→SD
   SerialPortInitialize ();
   CharCount = AsciiSPrint (
                 Buffer,
@@ -109,6 +122,11 @@ SecMain (
                 );
   SerialPortWrite ((UINT8 *)Buffer, CharCount);
 
+  /*
+    打卡：記下韌體映像（FD）放在哪。
+    對照 x86「SPI Flash 裡的 BIOS」→ 這裡是 VideoCore 載入後的 DRAM 映射。
+    RPi4：PcdFdBaseAddress 常為 0x0（真的從 0 開始，不是沒讀到）。
+  */
   BootTimeTraceRecord (
     BootTimeTraceStageSec,
     "SERIAL_INIT",
@@ -121,7 +139,10 @@ SecMain (
   InitializeDebugAgent (DEBUG_AGENT_INIT_POSTMEM_SEC, NULL, NULL);
   SaveAndSetDebugTimerInterrupt (TRUE);
 
-  // Declare the PI/UEFI memory region
+  /*
+    建立 HOB list＝開機早期的「交接夾」。
+    PrePeiSetHobList：把夾子指標存起來，之後 GetHobList 才可信。
+  */
   HobList = HobConstructor (
               (VOID *)UefiMemoryBase,
               FixedPcdGet32 (PcdSystemMemoryUefiRegionSize),
@@ -137,9 +158,10 @@ SecMain (
     FixedPcdGet32 (PcdSystemMemoryUefiRegionSize),
     "UEFI region HOB list created"
     );
+  /* 把打卡簿夾進 GUID HOB，交給後面的 DXE 繼續寫同一本。 */
   BootTimeTracePublishHob ();
 
-  // Initialize MMU and Memory HOBs (Resource Descriptor HOBs)
+  // 記憶體描述 HOB／MMU：對照筆記 PEI「叫醒記憶體」那類工作
   Status = MemoryPeim (UefiMemoryBase, FixedPcdGet32 (PcdSystemMemoryUefiRegionSize));
   ASSERT_EFI_ERROR (Status);
   BootTimeTraceRecord (
@@ -201,7 +223,7 @@ SecMain (
   // Set the Boot Mode
   SetBootMode (ArmPlatformGetBootMode ());
 
-  // Initialize Platform HOBs (CpuHob and FvHob)
+  // 平台 HOB（含 FV 資訊）：Data0＝FV base（實機常見 0x20000）
   Status = PlatformPeim ();
   ASSERT_EFI_ERROR (Status);
   BootTimeTraceRecord (
@@ -215,10 +237,10 @@ SecMain (
   // Now, the HOB List has been initialized, we can register performance information
   PERF_START (NULL, "PEI", NULL, StartTimeStamp);
 
-  // SEC phase needs to run library constructors by hand.
+  // SEC 必須手動跑 Library 建構子（DXE 驅動則由 Core 自動跑）
   ProcessLibraryConstructorList ();
 
-  // Assume the FV that contains the SEC (our code) also contains a compressed FV.
+  // 解壓內嵌的 FV：之後 DXE 模組從這裡被載出
   Status = DecompressFirstFv ();
   ASSERT_EFI_ERROR (Status);
   BootTimeTraceRecord (
@@ -232,6 +254,7 @@ SecMain (
   Status = MeasurePeilessSec ();
   ASSERT_EFI_ERROR (Status);
 
+  /* 交棒前最後一章：下一棒＝DXE Core（LoadDxeCoreFromFv 成功後不會回來）。 */
   BootTimeTraceRecord (
     BootTimeTraceStagePrePi,
     "LOAD_DXE_CORE",
@@ -240,17 +263,13 @@ SecMain (
     "about to LoadDxeCoreFromFv — control leaves PeilessSec"
     );
 
-  // Load the DXE Core and transfer control to it
   Status = LoadDxeCoreFromFv (NULL, 0);
   ASSERT_EFI_ERROR (Status);
 }
 
 /**
-  C entrypoint into the SEC driver.
-
-  @param[in]  UefiMemoryBase  Start of the PI/UEFI memory region
-  @param[in]  StackBase       Start of the stack
-  @param[in]  TransferListBaseAddr  Base address of the Transfer List
+  C 語言進入點：組合語言 ModuleEntryPoint.S 設好棧之後跳來這裡。
+  這是我們能安全讀碼表並打卡的「最早 C 瞬間」（整份 CSV 的時間原點通常在這）。
 **/
 VOID
 CEntryPoint (
@@ -261,7 +280,6 @@ CEntryPoint (
 {
   UINT64  StartTimeStamp;
 
-  /* Earliest C-level tick after ModuleEntryPoint.S handed off. */
   StartTimeStamp = GetPerformanceCounter ();
   BootTimeTraceRecord (
     BootTimeTraceStageSec,
@@ -271,7 +289,6 @@ CEntryPoint (
     "PeilessSec.CEntryPoint; Data1=TransferListBase"
     );
 
-  // Initialize the platform specific controllers
   ArmPlatformInitialize (ArmReadMpidr ());
   BootTimeTraceRecord (
     BootTimeTraceStageSec,

@@ -3,18 +3,15 @@
 
 /*
   =====================================================================
-  這份檔案在做什麼？（給只會 C 的讀者）
-  ---------------------------------------------------------------------
-  想像開機過程要「考試計時」：誰在哪個階段花了多久。
-  計時結果不能只放在一般變數裡（重開機就沒了），要存到韌體的
-  「關機後還在」的小倉庫，術語叫 NVRAM／UEFI Variable。
+  BootTimeOptPkgVariable.h ── NVRAM「信箱」的檔名與資料長相
+  =====================================================================
+  對照筆記七棒三問：本檔不回答「怎麼計時」，只定義「交棒後還能讀到什麼」。
+    資源＝NVRAM／UEFI Variable（關機後還在）
+    做什麼＝定義 Summary／Hotspot／BDS breakdown 的名稱＋struct＋旗標
+    交給誰＝跨重開腳本、Dump、Dashboard、EBS 後仍可用的 Runtime GetVariable
 
-  這份 .h 不寫「怎麼計時」的程式，只定義：
-    1. 倉庫裡每個資料的「檔名」（字串常數）
-    2. 每筆資料長什麼樣（struct，跟 C 的 struct 一樣）
-    3. 一些旗標數字（哪個階段有發生）
-
-  真正寫入／讀取的程式在別的 .c（例如 BootTimeBdsProbeLib.c）。
+  真正寫入／讀取在 BootTimeBdsProbeLib／Profiler／Hotspot／Dump／Dashboard。
+  Protocol＝同一次開機的即時櫃檯；Variable＝跨重開／自動測試通道。
   =====================================================================
 */
 
@@ -71,8 +68,9 @@
   ---------------------------------------------------------------------
   單位多半是奈秒（ns）。1 毫秒 = 1,000,000 奈秒。
 
-  時間軸（簡化）：
-    Profiler 載入 → EndOfDxe → ReadyToBoot → ExitBootServices
+  時間軸（對照七棒交界事件）：
+    DXE 末／Profiler 載入 → EndOfDxe → ReadyToBoot（進 TSL 前）
+    → ExitBootServices（TSL→RT 分水嶺）
 */
 typedef struct {
   UINT32  Signature;   /* 應等於 BOOT_TIME_SUMMARY_SIGNATURE */

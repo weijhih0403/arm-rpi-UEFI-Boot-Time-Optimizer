@@ -1,7 +1,7 @@
 /** @file
-  Bounds-checked SMBIOS helpers.
+  SmbiosParse.h ── 有邊界檢查的 SMBIOS 走訪宣告。
 
-  Adapted from FirmwareDashboardPkg.
+  對照面試點：永遠對 TableSize 驗證 Length／字串索引。實作在 SmbiosParse.c。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

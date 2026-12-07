@@ -1,45 +1,38 @@
 /*
   =====================================================================
-  BootTimeProfilerDxe.c ── 開機「碼表」驅動程式（教學註解版）
+  BootTimeProfilerDxe.c ── 開機「大區間碼表」（對照筆記七棒）
   =====================================================================
 
-  【這個檔案在做什麼？】
-  想像你在跑 100 公尺，手上拿著碼表，在三個「檢查點」按下計時：
-    1. 起跑   ：本驅動被韌體載入、開始執行（Entry）
-    2. 檢查點 A：EndOfDxe        （DXE 階段結束，驅動大多載入完畢）
-    3. 檢查點 B：ReadyToBoot     （準備啟動作業系統／應用程式）
-    4. 終點   ：ExitBootServices （韌體把控制權交給 OS，Boot Services 即將消失）
+  【在七棒接力裡站哪？】
+    本檔是 DXE_DRIVER（第 3 棒裡被載入的駐場計時員）。
+    它不負責「選碟」（那是 BDS），而是訂閱幾個關鍵鈴：
+      Entry（自己上班）→ EndOfDxe → ReadyToBoot → ExitBootServices
+    對照筆記每一棒三問：這裡主要記「何時發生、花多久」，
+    結果寫進 Protocol 即時副本 + NVRAM（關機後還在的小倉庫）。
 
-  每到一個檢查點，我們就讀一次硬體計時器（得到 tick），
-  最後把「各段花了幾奈秒」算出來，寫進 NVRAM。
+  【跟 Boot Trace 差在哪？】
+    Trace（boot-trace.csv）＝沿路徑蓋很多章，回答「誰→做什麼→交給誰」。
+    Profiler＝少數檢查點的碼表，回答「大段花了幾奈秒」。
+    兩者可並存：學交棒看 Trace；比快慢看 Profiler／Dump CSV。
 
-  【名詞對照（給只學過 C 的你）】
-  - DXE driver：UEFI 韌體啟動時載入的「小程式」，沒有 main()，
-                改由「進入點函式」（下面的 BootTimeProfilerDxeEntryPoint）開始。
-  - NVRAM / UEFI Variable：韌體裡「關機後還在」的小倉庫，
-                可以想成「用名字存取的檔案」或「很小的永久全域變數」。
-                SetVariable = 寫入；GetVariable = 讀出。
-  - tick：硬體計時器的「滴答數」，還不是秒；要經 GetTimeInNanoSecond 換算成奈秒。
-  - Event（事件）：類似「訂閱通知」。我們先登記「某事發生時，請呼叫我的函式」，
-                韌體到時就會幫我們呼叫（類似 C 的 callback / 函式指標）。
-  - EFIAPI：UEFI 規定的「呼叫慣例」標記，讓韌體與我們的函式在
-            參數怎麼傳遞上格式一致。你只要知道：callback 與進入點都要寫上它。
-  - STATIC：等同 C 的 static。在函式前 = 只有本 .c 看得到；
-            在全域變數前 = 本檔內全域、生命期為整個程式。
-  - IN / OUT：只是「說明用的空巨集」，編譯後等於什麼都沒有。
-              IN = 傳進來給函式用；OUT = 函式會寫回結果給呼叫者。
-  - gRT / gBS：兩個全域「指標」，分別指向 Runtime Services 與 Boot Services
-              （韌體提供的函式表，像 C 標準函式庫，但由韌體實作）。
-  - UINT64 / UINT16 / CHAR8 / VOID / BOOLEAN：UEFI 自訂的固定寬度型別，
-              意義分別是 64 位元無號整數、16 位元無號整數、8 位元字元、void、布林。
+  【想像】跑 100 公尺按碼表：
+    1. 起跑：本驅動 Entry
+    2. EndOfDxe：DXE 驅動大多載完（BDS 常在這前後發訊號）
+    3. ReadyToBoot：準備進 TSL（載 Boot####／App）
+    4. ExitBootServices：Boot Services 結束，往 RT 交接前的終點鈴
 
-  【資料怎麼流動？】
-    本驅動安裝 BootTimeMeasurement Protocol（同開機「量測服務」）
-           ├─ 記憶體即時副本 ← Publish／Get（Dashboard／BdsProbe／Dump 可 Locate）
-           └─ 順便 SetVariable → NVRAM 快照（給跨重開／主機腳本）
-    BootTimeDump.efi 優先走 Protocol，找不到再 GetVariable。
+  【名詞（只會 C 也能看）】
+    DXE driver：沒有 main()，用 ENTRY_POINT；載入後可訂閱 Event。
+    NVRAM／Variable：用「名字+GUID」存取的永久小倉庫；Set／GetVariable。
+    tick：硬體滴答；GetTimeInNanoSecond → 奈秒。
+    Event／callback：先登記，事到了韌體呼叫你的函式（EFIAPI）。
+    Protocol：掛服務櫃檯；別人 LocateProtocol 拿到函式表。
+    gBS／gRT：Boot／Runtime 服務函式表指標。
 
-  SPDX 授權行：本檔原本沒有，這裡不新增（授權標示請依專案統一規定）。
+  【資料流】
+    安裝 BootTimeMeasurement Protocol
+      ├─ 記憶體即時副本（同一次開機給 Dump／Dashboard／BdsProbe）
+      └─ SetVariable → NVRAM 快照（跨重開／腳本）
   =====================================================================
 */
 

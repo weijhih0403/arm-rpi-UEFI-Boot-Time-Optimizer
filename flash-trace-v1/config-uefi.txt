@@ -1,0 +1,26 @@
+# BootTime UEFI Home menu
+arm_64bit=1
+enable_uart=1
+disable_overscan=1
+disable_commandline_tags=1
+device_tree_address=0x1f0000
+device_tree_end=0x200000
+device_tree=bcm2711-rpi-4-b.dtb
+armstub=RPI_EFI.fd
+dtparam=audio=on
+dtparam=i2c_arm=on
+dtparam=spi=on
+dtoverlay=vc4-kms-v3d
+disable_fw_kms_setup=1
+
+[pi4]
+armstub=RPI_EFI.fd
+device_tree=bcm2711-rpi-4-b.dtb
+
+[pi400]
+armstub=RPI_EFI.fd
+device_tree=bcm2711-rpi-400.dtb
+
+[cm4]
+armstub=RPI_EFI.fd
+device_tree=bcm2711-rpi-cm4.dtb

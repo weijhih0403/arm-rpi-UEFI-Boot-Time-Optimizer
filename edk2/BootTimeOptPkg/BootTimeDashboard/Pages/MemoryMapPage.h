@@ -1,5 +1,5 @@
 /** @file
-  UEFI Memory Map summary page.
+  MemoryMapPage.h ── Memory Map 摘要頁宣告（TSL 診斷）。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

@@ -1,5 +1,5 @@
 /** @file
-  Boot-Time Measurements page.
+  BootTimePage.h ── 開機時間量測頁宣告（讀 Protocol／NVRAM）。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

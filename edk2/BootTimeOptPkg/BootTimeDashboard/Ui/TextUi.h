@@ -1,7 +1,7 @@
 /** @file
-  Text-mode menu and page helpers.
+  TextUi.h ── 文字選單／頁面輔助的函式目錄。
 
-  Adapted from FirmwareDashboardPkg.
+  對照寫程式：Dashboard 畫面層 API；實作在 TextUi.c。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -26,8 +26,8 @@
 
 #include "Common/BdTypes.h"   // 取得 BD_MENU_ITEM 型別
 
-// 一個頁面最多可存幾行文字。
-#define BD_MAX_PAGE_LINES  96
+// 一個頁面最多可存幾行文字（Boot Trace 時間線＋記憶體表較長）。
+#define BD_MAX_PAGE_LINES  400
 // 每一行最多幾個 CHAR16 字元（含結尾的 L'\0'）。
 #define BD_LINE_CHARS      120
 

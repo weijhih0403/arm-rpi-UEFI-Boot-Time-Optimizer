@@ -1,14 +1,14 @@
 /** @file
-  System Information page (firmware / RTC / SMBIOS).
+  System Information 頁：韌體／RTC／SMBIOS（TSL 診斷 App 的一頁）。
 
-  Adapted from FirmwareDashboardPkg. On Raspberry Pi this shows the
-  AARCH64 UEFI firmware inventory running on the board.
+  對照七棒：讀的是已就緒的 Runtime／表資料（gST／gRT／SMBIOS），不是改開機路徑。
+  寫程式邏輯：填三塊緩衝（Firmware／RTC／SMBIOS）→ 合成一頁顯示。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
 //
-// ============================================================================
+//----------------------------------------------------------------------------
 // 【這個檔案是什麼？】
 // 「System Information（系統資訊）」頁面。它收集三類資訊，各由一個函式負責：
 //   BdFillFirmware : 韌體廠商、版本、UEFI 規格版本（讀 gST 這個大 struct）

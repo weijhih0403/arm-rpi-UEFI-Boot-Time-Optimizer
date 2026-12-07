@@ -1,18 +1,14 @@
 /** @file
-  BootTimeMeasurement Protocol（開機期間的量測服務介面）
+  BootTimeMeasurement Protocol ── DXE／BDS 期間的「量測櫃檯」
 
-  【為什麼要有這個 Protocol？】
-  以前各模組各自 SetVariable／GetVariable 同一個 NVRAM「信箱」：
-    - 同一次開機裡，跨 .efi 要交換最新量測，只能反覆讀寫 Variable
-    - Dashboard 無法清楚分辨「記憶體裡這次開機的即時資料」與「信箱殘留」
+  對照筆記：DXE 把能力掛成 Protocol；別人用 GUID Locate。
+  三問：
+    資源＝Boot Services 還活著時的 Handle／Protocol
+    做什麼＝Publish／Get Summary、BDS breakdown、Hotspot
+    交給誰＝同開機內的 Dump／Dashboard／BdsProbe；NVRAM 另做跨重開備份
 
-  Protocol = 開機期間還活著的「電話線／服務櫃檯」：
-    Publish*：寫入端把最新結構交給服務（服務會 CopyMem 更新記憶體，並一定 Write*Nvram）
-    Get*    ：同開機內的讀取端（Dashboard／Dump／BdsProbe）直接問服務
-
-  NVRAM Variable 仍保留：給跨重開、主機腳本、ExitBootServices 之後的輸出通道。
-  ExitBootServices 之後 Boot Services（含 LocateProtocol）不可再用，所以自動測試
-  的最終 CSV 仍以 Variable／序列埠為準。
+  為什麼不只用 Variable？同一次開機內反覆 SetVariable 又慢又難分「即時 vs 殘留」。
+  EBS 之後 LocateProtocol 失效 → 自動測試最終輸出仍靠 Variable／序列埠。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

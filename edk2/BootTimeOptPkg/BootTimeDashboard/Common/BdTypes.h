@@ -1,8 +1,8 @@
 /** @file
-  Shared types for BootTimeDashboard UI.
+  BdTypes.h ── Dashboard 選單合約（誰顯示、按 Enter 呼叫誰）。
 
-  This header only defines the menu contract used by BootTimeDashboard.c
-  and Ui/TextUi.c. Page content buffers (BD_PAGE_BUFFER) live in TextUi.h.
+  對照寫程式：主程式只認 BD_MENU_ITEM；頁面內容緩衝在 TextUi.h。
+  這份檔不畫畫面，只定「選單項目長什麼樣」。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

@@ -1,5 +1,5 @@
 /** @file
-  System Information page.
+  SystemInfoPage.h ── 系統資訊頁宣告（韌體／RTC／SMBIOS）。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

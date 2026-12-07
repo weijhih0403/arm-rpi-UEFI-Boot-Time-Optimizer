@@ -107,13 +107,22 @@ arm-rpi-UEFI-Boot-Time-Optimizer/
 2. SD 開機區放好：
    - 原廠：`bootcode.bin`、`start4.elf`、`fixup4.dat`、DTB…  
    - 本專案：`RPI_EFI.fd`、`config.txt`（裡面有 `armstub=RPI_EFI.fd`）  
-   - `EFI/BOOT/BOOTAA64.EFI` = **`BootTimeTraceExport.efi`**
-3. 只插這張卡到 Pi 4 → 通電約 1 分鐘 → 斷電 → 插回電腦  
-4. 看根目錄的 `boot-trace.csv`
+   - `EFI/BOOT/BOOTAA64.EFI` = **`BootTimeHome.efi`**（開機直接進操作選單）
+   - 同卡再放：`BootTimeDashboard.efi`、`BootTimeTraceExport.efi`、`Shell.efi`、`BootTimeDump.efi`
+3. 插鍵盤（有線、直插；Pi4 可先試 USB2 黑口）＋ HDMI → 通電  
+4. 倒數約 **3 秒**進 **BootTime Home**（或 `F1`＝Shell／`ESC`＝Setup）  
+5. Home 選單：
+   - `1` → **Dashboard**（互動介面，建議）  
+   - `2` → Shell  
+   - `3` → Export（寫 `boot-trace.csv`）  
+   - `4` → Dump（會 EBS）  
+   - `R`／`0` → 重開／停住拔卡  
+
+**無螢幕／無鍵盤：** 在 Home 選 `3` 寫 CSV，或暫時把 `BOOTAA64.EFI` 改回 Export 自動寫檔。
 
 **備份／還原：** 改卡前先把舊的 `RPI_EFI.fd` 和 `EFI/BOOT/BOOTAA64.EFI` 拷走；壞了就蓋回去。
 
-> 若改跑 `BootTimeDump` 當 `BOOTAA64.EFI`：它會走 **EBS**，適合量「完整到 ExitBootServices」的碼表，但那輪不要指望再寫新檔到 SD。
+> 若改跑 `BootTimeDump` 當 `BOOTAA64.EFI`：一開機就走 **EBS**，適合量完整碼表，但不要指望再寫 SD／用鍵盤。
 
 ---
 

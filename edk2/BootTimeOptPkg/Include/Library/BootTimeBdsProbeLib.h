@@ -1,8 +1,9 @@
 /** @file
-  BDS 碼表工具的函式目錄（只有宣告）。
+  BootTimeBdsProbeLib.h ── 第 4 棒 BDS「細分碼表」的函式目錄（只有宣告）。
 
-  實作在Library/BootTimeBdsProbeLib/BootTimeBdsProbeLib.c。
-  其他模組 #include 本檔後，就可以呼叫下面這些函式。
+  對照筆記寫程式：BDS 必做是 Connect＋Boot 政策＋Load／Start；
+  本庫是選做量測——在 PlatformBm 關鍵點 Begin／End，把耗時寫進 Protocol／NVRAM。
+  實作在 Library/BootTimeBdsProbeLib/BootTimeBdsProbeLib.c。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

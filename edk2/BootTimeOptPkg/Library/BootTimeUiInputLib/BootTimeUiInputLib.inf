@@ -1,0 +1,30 @@
+## @file
+#  Shared keyboard + USB mouse input for BootTime UI apps.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = BootTimeUiInputLib
+  FILE_GUID                      = A7B8C9D0-E1F2-4A3B-9C8D-7E6F5A4B3C2D
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = BootTimeUiInputLib|DXE_DRIVER UEFI_APPLICATION
+
+[Sources]
+  BootTimeUiInputLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  BootTimeOptPkg/BootTimeOptPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gBootTimeMouseStateProtocolGuid

@@ -1,4 +1,16 @@
 /** @file
+ *  PlatformBm.c ── 樹莓派平台的第 4 棒 BDS 行為（選裝置／發事件／整理 Boot####）
+ *
+ *  對照筆記「BDS」三問＋寫程式必做：
+ *    資源＝已就緒的 Boot Services／裝置 Protocol
+ *    做什麼＝Connect、Console、依 Boot#### 政策 Load／Start 下一支 .efi
+ *    交給誰＝TSL（OS loader／Shell／我們的 TraceExport）
+ *  平台版 BeforeConsole／AfterConsole；本專案額外插入選做量測：
+ *    BootTimeBdsProbeLib → 細分碼表（Connect／Refresh…）
+ *    BootTimeTraceLib    → 打卡（EOD_SIGNAL 與 Driver 的 EOD_NOTIFY 分開）
+ *
+ *  學習重點：EfiEventGroupSignal(EndOfDxe)＝「平台發出」；
+ *  TraceDxe 的 callback＝「驅動收到」。CSV 裡兩筆時間差就是通知鏈的延遲。
  *
  *  Copyright (c) 2018, Pete Batard <pete@akeo.ie>
  *  Copyright (c) 2017-2018, Andrei Warkentin <andrey.warkentin@gmail.com>
@@ -32,9 +44,100 @@
 #include <Guid/BootDiscoveryPolicy.h>
 #include <Guid/BootTimeOptPkgVariable.h>
 #include <Guid/EventGroup.h>
+#include <Guid/GlobalVariable.h>
 #include <Guid/TtyTerm.h>
 
 #include "PlatformBm.h"
+
+/**
+  把目前 BootOrder 寫進 Trace（候選順序，不是「已成功啟動」）。
+  Data0＝Boot#### 編號；Data1＝在 BootOrder 裡的索引（0-based）。
+**/
+STATIC
+VOID
+BootTimeTraceRecordBootOrderCandidates (
+  VOID
+  )
+{
+  EFI_STATUS  Status;
+  UINT16      *BootOrder;
+  UINTN       Size;
+  UINT32      Attr;
+  UINTN       Count;
+  UINTN       Index;
+  CHAR8       Note[BOOT_TIME_TRACE_NOTE_CHARS];
+
+  Size   = 0;
+  Status = gRT->GetVariable (
+                  L"BootOrder",
+                  &gEfiGlobalVariableGuid,
+                  &Attr,
+                  &Size,
+                  NULL
+                  );
+  if (Status != EFI_BUFFER_TOO_SMALL) {
+    BootTimeTraceRecord (
+      BootTimeTraceStageBds,
+      "BOOT_ORDER",
+      0,
+      (UINT64)(UINTN)Status,
+      "BootOrder unavailable (Data1=GetVariable status)"
+      );
+    return;
+  }
+
+  BootOrder = AllocateZeroPool (Size);
+  if (BootOrder == NULL) {
+    return;
+  }
+
+  Status = gRT->GetVariable (
+                  L"BootOrder",
+                  &gEfiGlobalVariableGuid,
+                  &Attr,
+                  &Size,
+                  BootOrder
+                  );
+  if (EFI_ERROR (Status) || (Size < sizeof (UINT16))) {
+    FreePool (BootOrder);
+    BootTimeTraceRecord (
+      BootTimeTraceStageBds,
+      "BOOT_ORDER",
+      0,
+      (UINT64)(UINTN)Status,
+      "BootOrder read failed"
+      );
+    return;
+  }
+
+  Count = Size / sizeof (UINT16);
+  BootTimeTraceRecord (
+    BootTimeTraceStageBds,
+    "BOOT_ORDER",
+    (UINT64)Count,
+    (UINT64)Size,
+    "Data0=#candidates Data1=BootOrder bytes (live NVRAM)"
+    );
+
+  for (Index = 0; Index < Count; Index++) {
+    AsciiSPrint (
+      Note,
+      sizeof (Note),
+      "Boot%04x order#%u",
+      BootOrder[Index],
+      (UINT32)Index
+      );
+    BootTimeTraceRecord (
+      BootTimeTraceStageBds,
+      "BOOT_CANDIDATE",
+      (UINT64)BootOrder[Index],
+      (UINT64)Index,
+      Note
+      );
+  }
+
+  FreePool (BootOrder);
+}
 
 #define BOOT_PROMPT L"ESC (setup), F1 (shell), ENTER (boot)"
 
@@ -663,7 +766,8 @@ PlatformBootManagerBeforeConsole (
   }
 
   //
-  // Signal EndOfDxe PI Event（量測起點：之後才是 ConsolePrep 子步驟）
+  // 發出 EndOfDxe（BDS／平台端「誰啟動」）：訂閱的 DXE 驅動會被叫起來。
+  // Trace：EOD_SIGNAL＝即將發；EOD_SIGNALLED＝發完返回（驅動回呼多半已跑完）。
   //
   BootTimeTraceRecord (
     BootTimeTraceStageBds,
@@ -891,6 +995,8 @@ PlatformBootManagerAfterConsole (
     0,
     "PlatformBm RefreshAllBootOption done"
     );
+  /* 快照：BootOrder 候選順序（真正嘗試在 BdsDxe EfiBootManagerBoot） */
+  BootTimeTraceRecordBootOrderCandidates ();
 
   Status = gBS->LocateProtocol (&gEsrtManagementProtocolGuid, NULL, (VOID**)&EsrtManagement);
   if (!EFI_ERROR (Status)) {

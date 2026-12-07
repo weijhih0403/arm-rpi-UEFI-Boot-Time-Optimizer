@@ -220,6 +220,7 @@
 [LibraryClasses.common.UEFI_APPLICATION]
   BootTimeTraceLib|BootTimeOptPkg/Library/BootTimeTraceLib/BootTimeTraceLib.inf
   BootTimeBdsProbeLib|BootTimeOptPkg/Library/BootTimeBdsProbeLib/BootTimeBdsProbeLib.inf
+  BootTimeUiInputLib|BootTimeOptPkg/Library/BootTimeUiInputLib/BootTimeUiInputLib.inf
   PerformanceLib|MdeModulePkg/Library/DxePerformanceLib/DxePerformanceLib.inf
   MemoryAllocationLib|MdePkg/Library/UefiMemoryAllocationLib/UefiMemoryAllocationLib.inf
   HiiLib|MdeModulePkg/Library/UefiHiiLib/UefiHiiLib.inf
@@ -562,7 +563,8 @@
   # Common UEFI ones.
   #
 
-  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|L"Timeout"|gEfiGlobalVariableGuid|0x0|5
+  # 3s：快速進入預設 BOOTAA64（BootTimeHome 操作選單）；仍可按 F1=Shell／ESC=Setup
+  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|L"Timeout"|gEfiGlobalVariableGuid|0x0|3
   #
   # This is silly, but by pointing SetupConXXX and ConXXX PCDs to
   # the same variables, I can use the graphical configuration to
@@ -743,7 +745,14 @@
   Platform/RaspberryPi/Drivers/DwUsbHostDxe/DwUsbHostDxe.inf
   MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf
   MdeModulePkg/Bus/Usb/UsbKbDxe/UsbKbDxe.inf
+  #
+  # 只用 AbsolutePointer：UsbMouseDxe(Version=0xA) 會搶綁 USB，
+  # 擋住 UsbMouseAbsolutePointerDxe(Version=0x1)。Setup／游標都需要 AbsolutePointer。
+  # 參考：MrChromebox LvglPkg README、edk2 UsbMouse* DriverBinding.Version
+  #
+  MdeModulePkg/Bus/Usb/UsbMouseAbsolutePointerDxe/UsbMouseAbsolutePointerDxe.inf
   MdeModulePkg/Bus/Usb/UsbMassStorageDxe/UsbMassStorageDxe.inf
+  BootTimeOptPkg/BootTimeMouseCursorDxe/BootTimeMouseCursorDxe.inf
 
   #
   # SD/MMC support
@@ -838,4 +847,5 @@
   BootTimeOptPkg/BootTimeDashboard/BootTimeDashboard.inf
   BootTimeOptPkg/BootTimeTraceDxe/BootTimeTraceDxe.inf
   BootTimeOptPkg/BootTimeTraceExport/BootTimeTraceExport.inf
+  BootTimeOptPkg/BootTimeHome/BootTimeHome.inf
 

@@ -35,3 +35,6 @@ flash-trace-v1/EFI/
 .idea/
 Thumbs.db
 Desktop.ini
+
+# Local Ubuntu images / flash scratch (multi-GB; do not publish)
+linux-images/

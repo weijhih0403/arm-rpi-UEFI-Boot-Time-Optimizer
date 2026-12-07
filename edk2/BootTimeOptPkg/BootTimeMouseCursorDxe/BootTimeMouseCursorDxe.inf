@@ -1,0 +1,38 @@
+## @file
+#  System-wide GOP soft mouse cursor driven by AbsolutePointer.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = BootTimeMouseCursorDxe
+  FILE_GUID                      = C0C1C2C3-D4D5-4E6E-8F90-A1B2C3D4E5F6
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = BootTimeMouseCursorDxeEntryPoint
+
+[Sources]
+  BootTimeMouseCursorDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  BootTimeOptPkg/BootTimeOptPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid
+  gEfiAbsolutePointerProtocolGuid
+  gBootTimeMouseStateProtocolGuid
+
+[Depex]
+  gEfiGraphicsOutputProtocolGuid

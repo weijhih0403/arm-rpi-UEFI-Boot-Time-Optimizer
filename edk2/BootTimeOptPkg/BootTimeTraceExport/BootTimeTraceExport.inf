@@ -23,14 +23,17 @@
 [LibraryClasses]
   UefiApplicationEntryPoint
   UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
   UefiLib
   BaseLib
   BaseMemoryLib
   DebugLib
+  DevicePathLib
   MemoryAllocationLib
   PrintLib
   BootTimeTraceLib
   BootTimeBdsProbeLib
+  BootTimeUiInputLib
   HobLib
   TimerLib
   PcdLib
@@ -39,6 +42,9 @@
   gEfiSimpleFileSystemProtocolGuid
   gEfiLoadedImageProtocolGuid
   gEfiBootTimeTraceProtocolGuid
+  gEfiDevicePathProtocolGuid
+  gEfiSimplePointerProtocolGuid
+  gEfiAbsolutePointerProtocolGuid
 
 [Guids]
   gBootTimeTraceHobGuid

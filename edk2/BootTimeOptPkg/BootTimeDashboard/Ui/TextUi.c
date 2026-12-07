@@ -1,13 +1,14 @@
 /** @file
-  Text-mode menu UI and scrollable page viewer.
+  TextUi.c ── TSL Dashboard 的「畫面層」（選單／捲動頁）。
 
-  Adapted from FirmwareDashboardPkg; scroll support added for long pages.
+  對照七棒：仍在 Boot Services 文字 Console 上畫 UI；不碰開機政策。
+  寫程式邏輯：ConOut 函式指標畫框 → 選單迴圈讀鍵 → 頁面緩衝＋捲動顯示。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
 //
-// ============================================================================
+//----------------------------------------------------------------------------
 // 【這個檔案是什麼？】
 // 整個程式的「畫面層」：負責設定顏色、畫標題橫幅、畫主選單、
 // 以及可上下捲動的頁面。可以分成幾組功能：
@@ -36,6 +37,7 @@
 #include "Input.h"
 
 #include <Library/BaseLib.h>
+#include <Library/BootTimeUiInputLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -236,7 +238,8 @@ BdDrawMenu (
     return;
   }
 
-  // 每次重畫都先清畫面（簡單做法：整個畫面重畫，不做局部更新）。
+  /* 清畫面會蓋掉 GOP 游標底圖，先藏游標再重畫，畫完再顯示。 */
+  BootTimeUiHideMouseCursor ();
   gST->ConOut->ClearScreen (gST->ConOut);
 
   // 上方橫幅（藍底白字）。
@@ -252,7 +255,7 @@ BdDrawMenu (
   BdSetAccentAttr ();
   Print (L"\n  +--------------------------- Main Menu ------------------------------------+\n");
   BdSetNormalAttr ();
-  Print (L"  |  Up/Down move   Enter select   Esc quit                                  |\n");
+  Print (L"  |  Up/Down  Enter=open  Esc/Q/6=quit to Home  Right-click=Esc              |\n");
   BdSetAccentAttr ();
   Print (L"  +--------------------------------------------------------------------------+\n\n");
   BdSetNormalAttr ();
@@ -267,6 +270,8 @@ BdDrawMenu (
       Print (L"       %-42s\n", Items[Index].Title);
     }
   }
+
+  BootTimeUiInitMouseCursor ();
 }
 
 /**
@@ -323,24 +328,30 @@ BdRunTextMenu (
     //   UnicodeChar : 一般字元（字母、數字、Enter 等）
     //
     if (Key.ScanCode == SCAN_UP) {
-      // 上鍵：游標往上。如果已經在第一項，就繞回最後一項（wrap-around）。
       if (Cursor == 0) {
         Cursor = ItemCount - 1;
       } else {
         Cursor--;
       }
     } else if (Key.ScanCode == SCAN_DOWN) {
-      // 下鍵：游標往下。超過最後一項就繞回第一項。
       Cursor++;
       if (Cursor >= ItemCount) {
         Cursor = 0;
       }
-    } else if (Key.ScanCode == SCAN_ESC) {
-      // Esc：告訴呼叫者「使用者想離開」，並結束選單。
+    } else if ((Key.ScanCode == SCAN_ESC) ||
+               (Key.UnicodeChar == L'q') ||
+               (Key.UnicodeChar == L'Q') ||
+               (Key.UnicodeChar == L'0'))
+    {
       *Escaped = TRUE;
       return EFI_SUCCESS;
+    } else if ((Key.UnicodeChar >= L'1') &&
+               (Key.UnicodeChar <= L'9') &&
+               ((UINTN)(Key.UnicodeChar - L'1') < ItemCount))
+    {
+      *Selected = (UINTN)(Key.UnicodeChar - L'1');
+      return EFI_SUCCESS;
     } else if (Key.UnicodeChar == CHAR_CARRIAGE_RETURN) {
-      // Enter（對應字元 '\r'）：把目前索引寫進輸出參數 *Selected 並結束選單。
       *Selected = Cursor;
       return EFI_SUCCESS;
     }
@@ -521,7 +532,7 @@ BdShowScrollablePage (
     // 三元運算子用來處理「沒有內容」與「最後一頁不足一整頁」的邊界情況。
     BdSetAccentAttr ();
     Print (
-      L"\n  Lines %u-%u / %u   Up/Down/PgUp/PgDn scroll   Enter/Esc return\n",
+      L"\n  Lines %u-%u / %u   Up/Down/mouse scroll   Enter/L-click / Esc/R-click\n",
       (Buf->Count == 0) ? 0 : (UINT32)(Scroll + 1),
       (UINT32)((Scroll + Visible > Buf->Count) ? Buf->Count : (Scroll + Visible)),
       (UINT32)Buf->Count

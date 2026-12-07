@@ -28,6 +28,12 @@
   Ui/TextUi.c
   Pages/BootTimePage.h
   Pages/BootTimePage.c
+  Pages/BootTracePage.h
+  Pages/BootTracePage.c
+  Pages/SevenStagePage.h
+  Pages/SevenStagePage.c
+  Pages/EcStatusPage.h
+  Pages/EcStatusPage.c
   Pages/SystemInfoPage.h
   Pages/SystemInfoPage.c
   Pages/MemoryMapPage.h
@@ -50,13 +56,23 @@
   MemoryAllocationLib
   PrintLib
   DebugLib
+  DevicePathLib
   BootTimeBdsProbeLib
+  BootTimeTraceLib
+  BootTimeUiInputLib
   TimerLib
 
 [Guids]
   gBootTimeOptPkgVariableGuid
+  gEfiGlobalVariableGuid
   gEfiSmbiosTableGuid
   gEfiSmbios3TableGuid
+  gEfiAcpiTableGuid
+  gEfiAcpi20TableGuid
 
 [Protocols]
   gEfiBootTimeMeasurementProtocolGuid
+  gEfiBootTimeTraceProtocolGuid
+  gEfiLoadedImageProtocolGuid
+  gEfiSimplePointerProtocolGuid
+  gEfiAbsolutePointerProtocolGuid

@@ -1,0 +1,23 @@
+#cloud-config
+# Force a known local login for the Pi console.
+hostname: ubuntu
+manage_etc_hosts: true
+
+users:
+  - name: ubuntu
+    gecos: Ubuntu
+    groups: [adm, sudo, users]
+    shell: /bin/bash
+    lock_passwd: false
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    plain_text_passwd: "ubuntu"
+
+chpasswd:
+  expire: false
+  users:
+    - name: ubuntu
+      password: ubuntu
+      type: text
+
+ssh_pwauth: true
+disable_root: true

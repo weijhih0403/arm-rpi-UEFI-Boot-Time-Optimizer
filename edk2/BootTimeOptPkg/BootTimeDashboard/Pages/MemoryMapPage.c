@@ -1,13 +1,14 @@
 /** @file
-  GetMemoryMap snapshot while this application is running.
+  Memory Map 頁：用 gBS->GetMemoryMap 拍一張「現在記憶體怎麼切」的快照。
 
-  Adapted from FirmwareDashboardPkg SystemInfo memory-map block.
+  對照七棒／寫程式：TSL 還能用 Boot Services；進 OS 前 loader 也靠同一支 API。
+  標準兩趟：先問大小 → Allocate → 再取；配置會改 map，所以要多留空間並可重試。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
 //
-// ============================================================================
+//----------------------------------------------------------------------------
 // 【這個檔案是什麼？】
 // 「Memory Map（記憶體地圖）」頁面。它向 UEFI 要一份「目前記憶體怎麼被使用」的清單，
 // 把各種用途的記憶體加總後，用 MiB 顯示出來。

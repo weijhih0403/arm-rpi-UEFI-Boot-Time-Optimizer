@@ -1,11 +1,14 @@
 /** @file
-  Read BootTimeSummary / BootTimeHotspotLog via existing package GUID/structs.
+  BootTime 頁：讀 Summary／BDS breakdown／Hotspot（LocateProtocol 優先）。
+
+  對照七棒：本頁在 TSL App 裡「看碼表」，資料來自 DXE／BDS 寫好的結果。
+  寫程式邏輯：先問 Protocol（這次開機即時）→ 找不到再 GetVariable（跨重開快照）。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
 //
-// ============================================================================
+//----------------------------------------------------------------------------
 // 【這個檔案是什麼？】
 // 「Boot-Time Measurements（開機時間量測）」頁面。
 // 量測驅動透過 BootTimeMeasurement Protocol 提供「這次開機」即時資料，
@@ -35,6 +38,7 @@
 #include <Protocol/BootTimeMeasurement.h>
 
 #include <Library/BaseLib.h>
+#include <Library/MemoryAllocationLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -327,7 +331,7 @@ BdBootTimePage (
   VOID
   )
 {
-  BD_PAGE_BUFFER         Buf;
+  BD_PAGE_BUFFER         *Buf;
   BOOT_TIME_SUMMARY      Summary;
   BOOT_TIME_HOTSPOT_LOG  Hotspot;
   CHAR16                 Err[96];
@@ -346,20 +350,26 @@ BdBootTimePage (
     畫面版面對齊互動截圖：
       說明 → [ Phase intervals ] → [ BDS breakdown ] → [ Hotspot ]
     資料仍優先走 BootTimeMeasurement Protocol，找不到再讀 NVRAM。
+    頁面緩衝改 heap：避免 BD_MAX_PAGE_LINES 變大後 stack overflow。
   */
-  BdPageBufferReset (&Buf);
-  BdPageBufferAdd (&Buf, L"  NOTE: LoadPath is measured at this app entry (this boot).");
-  BdPageBufferAdd (&Buf, L"  EBS intervals: this boot if Dump called EBS; else show");
-  BdPageBufferAdd (&Buf, L"  BootTimeLastCompleteSummary from last complete boot.");
-  BdPageBufferAdd (&Buf, L"");
-  BdPageBufferAdd (&Buf, L"  Profiler Entry = BootTimeProfilerDxe start (NOT power-on,");
-  BdPageBufferAdd (&Buf, L"  NOT DXE phase start).");
-  BdPageBufferAdd (&Buf, L"");
+  Buf = AllocateZeroPool (sizeof (*Buf));
+  if (Buf == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  BdPageBufferReset (Buf);
+  BdPageBufferAdd (Buf, L"  NOTE: LoadPath is measured at this app entry (this boot).");
+  BdPageBufferAdd (Buf, L"  EBS intervals: this boot if Dump called EBS; else show");
+  BdPageBufferAdd (Buf, L"  BootTimeLastCompleteSummary from last complete boot.");
+  BdPageBufferAdd (Buf, L"");
+  BdPageBufferAdd (Buf, L"  Profiler Entry = BootTimeProfilerDxe start (NOT power-on,");
+  BdPageBufferAdd (Buf, L"  NOT DXE phase start).");
+  BdPageBufferAdd (Buf, L"");
 
   Status = BdLoadSummary (&Summary, Err, ARRAY_SIZE (Err), &SummaryFromProto);
   if (EFI_ERROR (Status)) {
-    BdPageBufferAdd (&Buf, L"[ BootTimeSummary ]");
-    BdPageBufferAdd (&Buf, L"  %s", Err);
+    BdPageBufferAdd (Buf, L"[ BootTimeSummary ]");
+    BdPageBufferAdd (Buf, L"  %s", Err);
   } else {
     BOOT_TIME_SUMMARY  LastComplete;
     UINTN              LastSize;
@@ -388,15 +398,15 @@ BdBootTimePage (
       HaveLastEbs = TRUE;
     }
 
-    BdPageBufferAdd (&Buf, L"[ Phase intervals ]");
+    BdPageBufferAdd (Buf, L"[ Phase intervals ]");
     BdAddMsOrNotReached (
-      &Buf,
+      Buf,
       L"Profiler Entry -> EndOfDxe",
       Summary.DeltaEntryToEndOfDxeNs,
       EndReached
       );
     BdAddMsOrNotReached (
-      &Buf,
+      Buf,
       L"EndOfDxe -> ReadyToBoot",
       Summary.DeltaEndOfDxeToReadyToBootNs,
       (BOOLEAN)(EndReached && ReadyReached)
@@ -404,61 +414,61 @@ BdBootTimePage (
 
     if (EbsReached) {
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"ReadyToBoot -> ExitBootServices",
         Summary.DeltaReadyToBootToExitBootServicesNs,
         TRUE
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"Profiler Entry -> ExitBootServices",
         Summary.DeltaEntryToExitBootServicesNs,
         TRUE
         );
-      BdPageBufferAdd (&Buf, L"  EBS source: this boot");
+      BdPageBufferAdd (Buf, L"  EBS source: this boot");
     } else if (HaveLastEbs) {
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"ReadyToBoot -> ExitBootServices",
         LastComplete.DeltaReadyToBootToExitBootServicesNs,
         TRUE
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"Profiler Entry -> ExitBootServices",
         LastComplete.DeltaEntryToExitBootServicesNs,
         TRUE
         );
-      BdPageBufferAdd (&Buf, L"  EBS source: last complete boot (NVRAM)");
+      BdPageBufferAdd (Buf, L"  EBS source: last complete boot (NVRAM)");
     } else {
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"ReadyToBoot -> ExitBootServices",
         0,
         FALSE
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"Profiler Entry -> ExitBootServices",
         0,
         FALSE
         );
-      BdPageBufferAdd (&Buf, L"  EBS source: none yet (run BootTimeDump once)");
+      BdPageBufferAdd (Buf, L"  EBS source: none yet (run BootTimeDump once)");
     }
 
     BdPageBufferAdd (
-      &Buf,
+      Buf,
       L"  Flags  EndOfDxe=%u ReadyToBoot=%u ExitBootServices=%u",
       EndReached ? 1 : 0,
       ReadyReached ? 1 : 0,
       EbsReached ? 1 : 0
       );
-    BdPageBufferAdd (&Buf, L"  LastBootCurrent          Boot%04x", Summary.LastBootCurrent);
+    BdPageBufferAdd (Buf, L"  LastBootCurrent          Boot%04x", Summary.LastBootCurrent);
   }
 
   // ---- 區塊 3：BDS 階段細項 ----
-  BdPageBufferAdd (&Buf, L"");
-  BdPageBufferAdd (&Buf, L"[ BDS breakdown  EndOfDxe->ReadyToBoot ]");
+  BdPageBufferAdd (Buf, L"");
+  BdPageBufferAdd (Buf, L"[ BDS breakdown  EndOfDxe->ReadyToBoot ]");
   {
     BOOT_TIME_BDS_BREAKDOWN             Bds;
     EFI_BOOT_TIME_MEASUREMENT_PROTOCOL  *Meas;
@@ -489,7 +499,7 @@ BdBootTimePage (
           (BdsSize != sizeof (Bds)) ||
           (Bds.Signature != BOOT_TIME_BDS_BREAKDOWN_SIGNATURE))
       {
-        BdPageBufferAdd (&Buf, L"  unavailable (%r)", Status);
+        BdPageBufferAdd (Buf, L"  unavailable (%r)", Status);
         goto AfterBds;
       }
     }
@@ -497,13 +507,13 @@ BdBootTimePage (
     (VOID)BdsFromProto;
     {
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"PreConnect (EoD->Connect)",
         Bds.PreConnectNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_CONNECT) != 0)
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"  ConsolePrep",
         Bds.ConsolePrepNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_PRECONNECT_DETAIL) != 0)
@@ -513,174 +523,174 @@ BdBootTimePage (
 
         CpDetail = (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_CONSOLE_PREP_DETAIL) != 0);
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    S3BootScript",
           Bds.CpS3BootScriptNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_S3)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    ConsoleInit1",
           Bds.CpConsoleInit1Ns,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_CONSOLE1)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"      Con1.Pci",
           Bds.CpCon1PciNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsoleInitDetailMask & (1U << 0)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"      Con1.Virtio",
           Bds.CpCon1VirtioNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsoleInitDetailMask & (1U << 1)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"      Con1.Microvm",
           Bds.CpCon1MicrovmNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsoleInitDetailMask & (1U << 2)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"      Con1.UpdateVars",
           Bds.CpCon1UpdateVarsNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsoleInitDetailMask & (1U << 3)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    Tpm",
           Bds.CpTpmNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_TPM)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    ReadyToLock",
           Bds.CpReadyToLockNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_READY_TO_LOCK)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    DeferredImages",
           Bds.CpDeferredImagesNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_DEFERRED)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    ConsoleInit2",
           Bds.CpConsoleInit2Ns,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_CONSOLE2)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"      Con2.Pci",
           Bds.CpCon2PciNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsoleInitDetailMask & (1U << 4)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"      Con2.Virtio",
           Bds.CpCon2VirtioNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsoleInitDetailMask & (1U << 5)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"      Con2.Microvm",
           Bds.CpCon2MicrovmNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsoleInitDetailMask & (1U << 6)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"      Con2.UpdateVars",
           Bds.CpCon2UpdateVarsNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsoleInitDetailMask & (1U << 7)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    Timeout",
           Bds.CpTimeoutNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_TIMEOUT)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    Register",
           Bds.CpRegisterNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_REGISTER)) != 0))
           );
         BdAddMsOrNotExecuted (
-          &Buf,
+          Buf,
           L"    VirtioRng",
           Bds.CpVirtioRngNs,
           (BOOLEAN)(CpDetail && ((Bds.ConsolePrepStepMask & (1U << BOOT_TIME_BDS_CP_VIRTIO_RNG)) != 0))
           );
         BdAddMsOrNotReached (
-          &Buf,
+          Buf,
           L"    ConsolePrepOther",
           Bds.CpConsolePrepOtherNs,
           CpDetail
           );
       }
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"  Logo",
         Bds.LogoNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_PRECONNECT_DETAIL) != 0)
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"  PciAcpi",
         Bds.PciAcpiNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_PRECONNECT_DETAIL) != 0)
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"  BootOrder",
         Bds.BootOrderNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_PRECONNECT_DETAIL) != 0)
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"  PreConnectOther",
         Bds.PreConnectOtherNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_PRECONNECT_DETAIL) != 0)
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"ConnectAll",
         Bds.ConnectAllNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_CONNECT) != 0)
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"RefreshBootOptions",
         Bds.RefreshBootOptionsNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_REFRESH) != 0)
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"PostRefresh -> ReadyToBoot",
         Bds.PostRefreshToReadyToBootNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_READY_TO_BOOT) != 0)
         );
       BdAddMsOrNotReached (
-        &Buf,
+        Buf,
         L"LoadPath (RTB->Dump entry)",
         Bds.LoadPathNs,
         (BOOLEAN)((Bds.Flags & BOOT_TIME_BDS_FLAG_LOAD_PATH) != 0)
         );
-      BdPageBufferAdd (&Buf, L"  Flags                    0x%x", (UINT32)Bds.Flags);
+      BdPageBufferAdd (Buf, L"  Flags                    0x%x", (UINT32)Bds.Flags);
     }
 AfterBds:
     ;
   }
 
   // ---- 區塊 4：耗時排行榜 (Hotspot) ----
-  BdPageBufferAdd (&Buf, L"");
-  BdPageBufferAdd (&Buf, L"[ Hotspot / duration items ]");
+  BdPageBufferAdd (Buf, L"");
+  BdPageBufferAdd (Buf, L"[ Hotspot / duration items ]");
   Status = BdLoadHotspot (&Hotspot, Err, ARRAY_SIZE (Err), &HotspotPresent, &HotspotFromProto);
   if (!HotspotPresent) {
-    BdPageBufferAdd (&Buf, L"  %s", Err);
+    BdPageBufferAdd (Buf, L"  %s", Err);
   } else {
     if (Hotspot.Source == BOOT_TIME_HOTSPOT_SOURCE_GAUGE) {
       SourceLabel = L"Performance gauge records (not phase fallback)";
@@ -691,18 +701,18 @@ AfterBds:
     }
 
     (VOID)HotspotFromProto;
-    BdPageBufferAdd (&Buf, L"  Source: %s", SourceLabel);
-    BdPageBufferAdd (&Buf, L"  GaugeEntryCount=%u  Count=%u", Hotspot.GaugeEntryCount, Hotspot.Count);
+    BdPageBufferAdd (Buf, L"  Source: %s", SourceLabel);
+    BdPageBufferAdd (Buf, L"  GaugeEntryCount=%u  Count=%u", Hotspot.GaugeEntryCount, Hotspot.Count);
 
     if (Hotspot.Count == 0) {
-      BdPageBufferAdd (&Buf, L"  (no ranked entries)");
+      BdPageBufferAdd (Buf, L"  (no ranked entries)");
     } else {
       // 走訪排行榜陣列（就是普通的 for 迴圈走訪 struct 陣列）。
       // Count 已經在 BdLoadHotspot 檢查過不會超過上限，所以不會越界。
       for (Index = 0; Index < Hotspot.Count; Index++) {
         // %a 印 ASCII 字串（Module / Token 是 char 陣列，不是寬字串）。
         BdPageBufferAdd (
-          &Buf,
+          Buf,
           L"  #%u  %a / %a",
           Hotspot.Hotspot[Index].Rank,
           Hotspot.Hotspot[Index].Module,
@@ -711,11 +721,11 @@ AfterBds:
         // 如果 Module 欄位的內容恰好是 "NOT_REACHED"（用 AsciiStrCmp，等同 strcmp），
         // 代表這一筆沒有量測到時間。
         if (AsciiStrCmp (Hotspot.Hotspot[Index].Module, "NOT_REACHED") == 0) {
-          BdPageBufferAdd (&Buf, L"      Not reached");
+          BdPageBufferAdd (Buf, L"      Not reached");
         } else {
           // 奈秒換成「毫秒.微秒」（同 BdAddMsOrNotReached 的算法）。
           BdPageBufferAdd (
-            &Buf,
+            Buf,
             L"      %u.%03u ms",
             (UINT32)(Hotspot.Hotspot[Index].DurationNs / 1000000ULL),
             (UINT32)((Hotspot.Hotspot[Index].DurationNs / 1000ULL) % 1000ULL)
@@ -726,5 +736,7 @@ AfterBds:
   }
 
   // 全部內容準備好，交給 UI 顯示成可捲動頁面。使用者按 Enter / Esc 才會返回。
-  return BdShowScrollablePage (L"Boot-Time Measurements", &Buf);
+  Status = BdShowScrollablePage (L"Boot-Time Measurements", Buf);
+  FreePool (Buf);
+  return Status;
 }

@@ -1,18 +1,38 @@
-# Raspberry Pi 4 / 400 — UEFI (edk2-platforms RPi4) boot overlay
-# Place next to RPI_EFI.fd on the FAT boot partition.
+# BootTime UEFI + Ubuntu Server (Pi 4)
+# Force EDK2 UEFI first so BootTime Home menu appears.
+# Native Ubuntu u-boot path is disabled while armstub is set.
 
 arm_64bit=1
 enable_uart=1
-# Prefer PL011 UART on GPIO 14/15 for serial measurement CSV
-dtoverlay=disable-bt
-core_freq_min=500
+disable_overscan=1
+disable_commandline_tags=1
 
-# Device tree used by VideoCore before UEFI takes over
+# Required for RPI_EFI.fd
 device_tree_address=0x1f0000
 device_tree_end=0x200000
-
-# Load UEFI firmware image built as RPI_EFI.fd
-armstub=RPI_EFI.fd
-disable_commandline_tags=1
-disable_overscan=1
 device_tree=bcm2711-rpi-4-b.dtb
+armstub=RPI_EFI.fd
+
+# Keep useful interfaces
+dtparam=audio=on
+dtparam=i2c_arm=on
+dtparam=spi=on
+enable_uart=1
+dtoverlay=vc4-kms-v3d
+disable_fw_kms_setup=1
+
+# IMPORTANT: do NOT set kernel=/initramfs= here.
+# Those make VideoCore prefer the Ubuntu/u-boot path and skip the Home menu.
+# Linux is started later from Home [1] via EFI\ubuntu\grubaa64.efi
+
+[pi4]
+armstub=RPI_EFI.fd
+device_tree=bcm2711-rpi-4-b.dtb
+
+[pi400]
+armstub=RPI_EFI.fd
+device_tree=bcm2711-rpi-400.dtb
+
+[cm4]
+armstub=RPI_EFI.fd
+device_tree=bcm2711-rpi-cm4.dtb

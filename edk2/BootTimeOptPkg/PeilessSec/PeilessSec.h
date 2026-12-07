@@ -1,9 +1,13 @@
 /** @file
+  PeilessSec.h ── 樹莓派「SEC＋PEI 工作」入口的共用宣告。
+
+  對照七棒寫程式：
+    SEC 必做＝暫時環境＋找到下一棒入口＋交棒；
+    本平台沒有獨立 PEI Core 長鏈，很多 PEI 必做（記憶體／HOB／進 DXE）
+    也在 PeilessSec.c 裡做完，再 LoadDxeCoreFromFv。
 
   Copyright (c) 2011 - 2020, Arm Limited. All rights reserved.<BR>
-
   SPDX-License-Identifier: BSD-2-Clause-Patent
-
 **/
 
 #pragma once

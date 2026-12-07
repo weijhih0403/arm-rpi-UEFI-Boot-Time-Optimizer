@@ -1,0 +1,26 @@
+# Native Ubuntu Server boot (no UEFI Home)
+# Used when Home [1] Continu boot / Enter OS is selected.
+[all]
+arm_64bit=1
+kernel=vmlinuz
+cmdline=cmdline.txt
+initramfs initrd.img followkernel
+dtparam=audio=on
+dtparam=i2c_arm=on
+dtparam=spi=on
+disable_overscan=1
+dtoverlay=vc4-kms-v3d
+disable_fw_kms_setup=1
+enable_uart=1
+camera_auto_detect=1
+display_auto_detect=1
+dtoverlay=dwc2
+
+[pi4]
+max_framebuffers=2
+arm_boost=1
+
+[pi3+]
+# none
+
+[all]

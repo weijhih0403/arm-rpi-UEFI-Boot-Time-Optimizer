@@ -1,17 +1,19 @@
 /** @file
-  BDS 細分量測的實作（給只會 C 的讀者）
+  =====================================================================
+  BootTimeBdsProbeLib.c ── 第 4 棒 BDS 的「細分碼表工具書」
+  =====================================================================
+  對照筆記：BDS＝Boot Device Selection（選誰開機、連哪些裝置）。
+  PlatformBm.c 在關鍵點呼叫我們：Begin／End 一段工作 → 我們讀 tick 算差。
 
-  這支 .c 像一本「碼表工具書」：
-    - 別人在開機流程的關鍵點呼叫我們（開始／結束）
-    - 我們讀硬體計時器（tick）
-    - 算出各段花多少奈秒
-    - 優先交給 BootTimeMeasurement Protocol（同開機即時服務）
-    - Protocol 內部會再寫 NVRAM 快照；若 Protocol 尚未安裝才直接 SetVariable
+  三問怎麼對：
+    資源＝碼表 +（稍後）Measurement Protocol／NVRAM
+    做什麼＝Connect、Refresh Boot####、ConsolePrep…各段耗時
+    交給誰＝資料交給 Protocol／NVRAM，給 Dump／Dashboard 讀
 
-  誰會呼叫？
-    BdsPlatform.c     → MarkEndOfDxe / Begin&End Connect / Begin&End Refresh
-    Profiler 驅動     → OnReadyToBoot
-    BootTimeDump.efi  → MarkLoadPathAtAppEntry
+  誰呼叫？
+    PlatformBm.c（RPi）→ MarkEndOfDxe／Connect／Refresh／ConsolePrep…
+    Profiler → ReadyToBoot 時收斂
+    Dump／Export → MarkLoadPathAtAppEntry
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

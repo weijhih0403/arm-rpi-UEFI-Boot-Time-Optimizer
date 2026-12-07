@@ -1,7 +1,9 @@
 /** @file
-  Keyboard input helpers (WaitForEvent, no busy polling).
+  Input.h ── 鍵盤＋USB 滑鼠輸入輔助（宣告）。
 
-  Adapted from FirmwareDashboardPkg (https://github.com/weijhih0403/FirmwareDashboardPkg).
+  對照七棒：TSL App 仍可用 Boot Services。
+  滑鼠：左鍵=Enter、右鍵=Esc、上下移/滾輪=選單上下。
+  實作轉呼叫 BootTimeUiInputLib。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/

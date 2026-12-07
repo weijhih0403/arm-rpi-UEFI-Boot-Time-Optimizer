@@ -1,15 +1,18 @@
 /** @file
-  BootTimeDashboard — interactive viewer for boot-time measurements and
-  system/memory diagnostics. Does NOT call ExitBootServices.
+  BootTimeDashboard — 互動選單看碼表／系統資訊（UEFI App；不呼叫 EBS）。
 
-  UI / SMBIOS / memory-map logic adapted from:
-  https://github.com/weijhih0403/FirmwareDashboardPkg
+  對照七棒：屬 TSL／工具程式，讀 Protocol／NVRAM，不是 OS loader。
+  UI／SMBIOS／memory-map 邏輯改編自 FirmwareDashboardPkg。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
 //
-// ============================================================================
+//----------------------------------------------------------------------------
+// 【七棒與寫程式邏輯】
+// UefiMain ≈ main：印選單 → 上下鍵選頁 → Esc／Exit 結束。
+// 不打 ExitBootServices；只「讀」量測結果給人看（選做／診斷 App）。
+//
 // 【給只學過 C 的新手：這個檔案是什麼？】
 //
 // 這是整個「BootTimeDashboard」程式的「主程式檔」。
@@ -56,9 +59,15 @@
 #include <Library/UefiLib.h>                        // 提供 Print()，類似 printf()
 
 #include <Library/BootTimeBdsProbeLib.h>            // 進入時標記 LoadPath
+#include <Library/BootTimeUiInputLib.h>             // USB 滑鼠 GOP 游標
 
 #include "Common/BdTypes.h"                         // 本專案自訂：選單項目型別 BD_MENU_ITEM
+#include <Library/BootTimeTraceLib.h>
+
 #include "Pages/BootTimePage.h"                     // 「開機時間」頁面函式宣告
+#include "Pages/BootTracePage.h"                    // 「Boot Trace」本開機路徑
+#include "Pages/SevenStagePage.h"                   // 「七階段過程」教學＋Trace
+#include "Pages/EcStatusPage.h"                     // 「EC 狀態」探測＋教學
 #include "Pages/MemoryMapPage.h"                    // 「記憶體地圖」頁面函式宣告
 #include "Pages/SystemInfoPage.h"                   // 「系統資訊」頁面函式宣告
 #include "Ui/TextUi.h"                              // 文字介面（畫選單、畫頁面）
@@ -123,10 +132,13 @@ UefiMain (
   // CONST 就是 const（內容唯讀）。
   //
   CONST BD_MENU_ITEM  Menu[] = {
-    { L"Boot-Time Measurements", BdBootTimePage,   FALSE },  // 看開機各階段耗時
-    { L"System Information",     BdSystemInfoPage, FALSE },  // 看韌體/時鐘/SMBIOS 資訊
-    { L"Memory Map",             BdMemoryMapPage,  FALSE },  // 看 UEFI 記憶體分布
-    { L"Exit",                   BdExitPage,       TRUE  },  // 離開（ExitAfter 為 TRUE）
+    { L"1) Boot-Time Measurements", BdBootTimePage,    FALSE },
+    { L"2) Boot Trace",             BdBootTracePage,   FALSE },
+    { L"3) Seven Stages (SEC..AL)", BdSevenStagePage,  FALSE },
+    { L"4) EC Status Check",        BdEcStatusPage,    FALSE },
+    { L"5) System Information",     BdSystemInfoPage,  FALSE },
+    { L"6) Memory Map",             BdMemoryMapPage,   FALSE },
+    { L"7) Exit - back to Home",    BdExitPage,        TRUE  },
   };
 
   // 這兩個參數沒用到，用 (VOID) 強制轉型可以避免編譯器警告「未使用的參數」。
@@ -154,7 +166,15 @@ UefiMain (
   gST->ConOut->ClearScreen (gST->ConOut);
   // Print() 就是 UEFI 版 printf。注意：%s 對應 CHAR16 寬字串，%r 可以直接印 EFI_STATUS 的文字。
   Print (L"%s\n", BOOT_TIME_DASHBOARD_NAME);
-  Print (L"Interactive viewer. Does not accelerate boot. Does not call ExitBootServices.\n");
+  Print (L"Viewer only. Esc / 7 / Q / Exit = return to BootTime Home.\n");
+  BootTimeTraceRecord (
+    BootTimeTraceStageTsl,
+    "DASHBOARD_ENTER",
+    (UINT64)(UINTN)ImageHandle,
+    0,
+    "BootTimeDashboard UefiMain (live viewer)"
+    );
+  BootTimeUiInitMouseCursor ();
 
   //
   // 主迴圈：不斷顯示選單，直到使用者離開。

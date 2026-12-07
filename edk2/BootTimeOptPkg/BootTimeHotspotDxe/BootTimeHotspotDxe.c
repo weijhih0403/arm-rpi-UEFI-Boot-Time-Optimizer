@@ -1,46 +1,21 @@
 /** @file
-  Collects PerformanceEx gauge data and persists the Top-N hotspots.
-  When gauge data is unavailable, records the DXE phases that actually ran.
+  BootTimeHotspotDxe — DXE 裡的「最慢項目排行榜」（七棒交界）。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
 /*
   =====================================================================
-  BootTimeHotspotDxe.c ── 開機「最慢項目排行榜」驅動（教學註解版）
+  BootTimeHotspotDxe.c ── 誰最拖時間？
   =====================================================================
+  對照筆記｜三問：
+    資源＝PerformanceEx（有的話）＋自己記的 EndOfDxe／Ready tick
+    做什麼＝ReadyToBoot 前排序 Top-N（誰最拖）
+    交給誰＝Measurement Protocol／NVRAM（Dump／Dashboard 讀）
 
-  【這個檔案在做什麼？】
-  BootTimeProfilerDxe 只知道「大階段」各花多久；
-  本驅動想回答更細的問題：「到底是哪個模組／動作最慢？」
-  做法像是：開機結束前，把所有「小計時紀錄」拿出來，依耗時由長到短排序，
-  取前 N 名（N = BOOT_TIME_HOTSPOT_MAX_RANK，目前是 5），
-  經 BootTimeMeasurement Protocol Publish（即時副本 + NVRAM 快照）。
-  之後 BootTimeDump／Dashboard 可 LocateProtocol 或讀 NVRAM。
-
-  【兩種資料來源（有備案）】
-    1. GAUGE（理想）：從 PerformanceEx Protocol 取得韌體內建的逐項計時紀錄
-       （每筆有：模組名、動作名 Token、開始與結束時間戳）。
-    2. PHASE_FALLBACK（備案）：如果取不到上面的資料（韌體沒開效能記錄功能），
-       就改用本驅動自己記的「大階段」時間湊成排行榜。
-
-  【流程】
-    進入點 → 登記兩個事件（EndOfDxe、ReadyToBoot）
-      EndOfDxe 發生   → 只記下當下 tick
-      ReadyToBoot 發生 → 檢查開關 → 取資料 → 排序 → Publish 到量測 Protocol
-
-  【名詞對照（給只學過 C 的你）】
-  - DXE driver：韌體啟動時載入的小程式，沒有 main()，用「進入點函式」開始。
-  - NVRAM / UEFI Variable：韌體裡「關機後還在」的小倉庫；用「名稱 + GUID」存取。
-  - tick：硬體計時器的滴答數；要換算成奈秒（ns）才有意義。
-  - Protocol：韌體提供的「功能介面」，用 LocateProtocol 找到後，
-              會得到一個 struct 指標，裡面有函式指標可呼叫（很像 C 的 vtable）。
-  - PCD：編譯期設定值，這裡當「功能開關」用，像 #define ENABLE_XXX。
-  - EFIAPI：UEFI 的呼叫慣例標記，callback 與進入點函式都要寫。
-  - STATIC：等同 C 的 static；函式／全域變數只在本檔可見。
-  - IN / OUT / IN OUT：說明用空巨集。IN 輸入、OUT 輸出、IN OUT 讀了又改。
-  - CONST：等同 C 的 const。
-  - CHAR8：8 位元字元，等同 char。UINT8/16/32/64、UINTN：固定寬度整數／原生字長整數。
+  Profiler 答「大段多久」；本驅動答「哪個模組／動作最慢」。
+  資料：GAUGE 或 PHASE_FALLBACK。流程：Entry→訂事件→Ready 排序寫出。
+  開關：PCD Policy＋Hotspot（兩個都開才收集）。
   =====================================================================
 */
 
@@ -499,10 +474,9 @@ EnsureSummaryFallback (
 
 // ---------------------------------------------------------------------
 // 函式：OnEndOfDxe（事件通知函式 = callback）
-// 何時被呼叫：韌體宣告 DXE 階段結束時，由韌體自己呼叫。
-// 工作：只記下「這時候的 tick」。其餘事情留到 ReadyToBoot 再一次做完。
-// 參數（韌體固定傳入）：Event 觸發的事件；Context 我們登記時附帶的資料（這裡是 NULL，沒用到）
-// STATIC + EFIAPI：僅本檔可見；使用 UEFI 呼叫慣例（callback 一定要寫）
+// 對照七棒：EndOfDxe＝DXE「能力就緒」交界訊號（筆記：讓 BDS 接得下去）。
+// 工作：只記下 tick；排序／Publish 留到 ReadyToBoot（進 TSL 前最後機會）。
+// STATIC + EFIAPI：僅本檔可見；callback 一定要 EFIAPI。
 // ---------------------------------------------------------------------
 STATIC
 VOID
@@ -517,12 +491,8 @@ OnEndOfDxe (
 
 // ---------------------------------------------------------------------
 // 函式：OnReadyToBoot（事件通知函式）
-// 何時被呼叫：韌體即將啟動開機選項之前。
-// 工作（只有「功能開關」打開時才做）：
-//   1. 記下 ReadyToBoot 的 tick
-//   2. EnsureSummaryFallback：確保 NVRAM 有摘要資料
-//   3. FillFromGaugeOrFallback：產生排行榜（細部資料或備案）
-//   4. PublishHotspotLog：交給量測 Protocol（即時副本 + NVRAM）
+// 對照七棒：ReadyToBoot＝BDS 即將 Load／Start 下一支 .efi（進 TSL 前）。
+// 工作（Policy＋Hotspot 都開才做）：記 tick → Summary 備案 → 排行榜 → Publish。
 // ---------------------------------------------------------------------
 STATIC
 VOID
@@ -536,10 +506,7 @@ OnReadyToBoot (
   BOOT_TIME_HOTSPOT_LOG               Log;
   EFI_BOOT_TIME_MEASUREMENT_PROTOCOL  *Meas;
 
-  //
-  // Policy is the A/B arm switch and must actually change behavior.
-  // Hotspot is the fine-grained collector enable. Collection runs only when both are TRUE.
-  //
+  // Policy＝A/B 大開關；Hotspot＝細排行榜開關。兩個都 TRUE 才收集（選做量測）。
   if (!FixedPcdGetBool (PcdBootTimeOptEnablePolicy) ||
       !FixedPcdGetBool (PcdBootTimeOptEnableHotspot))
   {
@@ -570,14 +537,9 @@ OnReadyToBoot (
 }
 
 // ---------------------------------------------------------------------
-// 函式：BootTimeHotspotDxeEntryPoint ── 本驅動的「main()」
-// 何時被呼叫：韌體載入本驅動後，第一個呼叫的函式（名稱在 .inf 的 ENTRY_POINT 指定）。
-// 參數：
-//   ImageHandle ：代表本驅動映像檔的把手（像程式的身分證）
-//   SystemTable ：韌體系統表指標（gBS、gRT 由函式庫自動設定，這裡不用直接碰）
-// 回傳：EFI_SUCCESS 代表載入成功；錯誤碼則韌體會把驅動卸載。
-// 工作：記下起跑 tick，並向韌體「登記」兩個事件：EndOfDxe、ReadyToBoot。
-//       登記只是「預約」，callback 要等事件真的發生才會被呼叫。
+// 函式：BootTimeHotspotDxeEntryPoint ── DXE 驅動的「main()」（.inf ENTRY_POINT）
+// 對照寫程式：DXE 驅動進點只做初始化；真正量測靠訂閱 EndOfDxe／ReadyToBoot。
+// 登記＝預約；事件發生才跑 callback。回傳 EFI_SUCCESS＝留在系統裡待命。
 // ---------------------------------------------------------------------
 EFI_STATUS
 EFIAPI

@@ -1,9 +1,12 @@
 /** @file
-  Safe SMBIOS walking — interview talking point:
-  never trust Length / string index without checking against TableSize.
+  SmbiosParse.c ── 安全走訪 SMBIOS 表（給 SystemInfo 頁用）。
+
+  對照筆記／面試點：表在記憶體裡＝「結構＋字串區」串起來；
+  寫程式邏輯：永不盲信 Length／字串索引，每一步都對 TableSize 做邊界檢查。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
+
 
 //
 // ============================================================================

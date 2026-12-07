@@ -114,15 +114,19 @@ DSC 註解記憶體地圖（與實測一致）：
 
 本機打包目錄（二進位通常不進 git）：`flash-trace-v1/`
 
-### 卡上路徑（第一輪自動驗收）
+### 卡上路徑（目前建議：Home 互動）
 
 ```text
 （FAT 開機區）
   RPI_EFI.fd
   config.txt                 ← armstub=RPI_EFI.fd
-  EFI/BOOT/BOOTAA64.EFI      ← BootTimeTraceExport.efi
-  → 開機後寫入 boot-trace.csv（根目錄）
+  EFI/BOOT/BOOTAA64.EFI      ← BootTimeHome.efi
+  BootTimeHome.efi / Dashboard / TraceExport / Dump / Shell.efi
+  → Home：[1]Dashboard [2]Shell [3]Export [4]Dump [5]BIOS Setup
 ```
+
+開機倒數約 **3 秒**：`F1`＝Shell、`ESC`＝Setup、`ENTER`＝Home。  
+滑鼠：僅 AbsolutePointer + `BootTimeMouseCursorDxe` 軟游標（勿再裝 UsbMouseDxe）。
 
 ### 備份／還原
 

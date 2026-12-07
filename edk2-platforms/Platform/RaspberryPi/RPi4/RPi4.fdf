@@ -306,7 +306,9 @@ READ_LOCK_STATUS   = TRUE
   INF Platform/RaspberryPi/Drivers/DwUsbHostDxe/DwUsbHostDxe.inf
   INF MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf
   INF MdeModulePkg/Bus/Usb/UsbKbDxe/UsbKbDxe.inf
+  INF MdeModulePkg/Bus/Usb/UsbMouseAbsolutePointerDxe/UsbMouseAbsolutePointerDxe.inf
   INF MdeModulePkg/Bus/Usb/UsbMassStorageDxe/UsbMassStorageDxe.inf
+  INF BootTimeOptPkg/BootTimeMouseCursorDxe/BootTimeMouseCursorDxe.inf
 
   #
   # SD/MMC support
@@ -330,6 +332,7 @@ READ_LOCK_STATUS   = TRUE
   INF BootTimeOptPkg/BootTimeDashboard/BootTimeDashboard.inf
   INF BootTimeOptPkg/BootTimeTraceDxe/BootTimeTraceDxe.inf
   INF BootTimeOptPkg/BootTimeTraceExport/BootTimeTraceExport.inf
+  INF BootTimeOptPkg/BootTimeHome/BootTimeHome.inf
 
 
 [FV.FVMAIN_COMPACT]

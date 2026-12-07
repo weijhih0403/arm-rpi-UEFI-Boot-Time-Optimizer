@@ -1,42 +1,36 @@
 /** @file
-  Print BootTimeSummary / BootTimeHotspotLog / LastSuccessfulBootOption,
-  then call ExitBootServices so Profiler can record the final phase.
+  BootTimeDump — TSL 上的「EBS 測試路徑」應用程式。
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
 /*
   =====================================================================
-  BootTimeDump.c ── 把NVRAM裡的開機計時資料印出來
+  BootTimeDump.c ── 印出碼表結果，並主動呼叫 ExitBootServices
   =====================================================================
-  測量服務（BootTimeMeasurement Protocol）在同開機內持有即時資料；
-  本程式優先 LocateProtocol 讀取，找不到再 GetVariable（NVRAM 快照）。
-  印成 CSV 後呼叫 ExitBootServices，讓 Profiler 補上最後階段。
+  【在七棒裡｜三問】
+    當 EFI\BOOT\BOOTAA64.EFI 指向本程式時，你就站在第 5 棒 TSL。
+    資源＝還活著的 gBS／gRT／量測 Protocol（或 NVRAM）
+    做什麼＝印 Summary／BDS／Hotspot CSV，再主動 ExitBootServices
+    交給誰＝EBS 成功後進「類 RT」：Boot Services 沒了，停在 CpuDeadLoop
+           （本輪通常不載 Linux，所以還不是完整第 6 棒 RT）
+    細節：EBS 會觸發 Profiler 回呼；API 返回＝「成功返回」那一刀。
 
-  【驅動 vs. 應用程式（Application）】
-  - 驅動（DXE_DRIVER）  ：載入後留在記憶體，等事件來了再被呼叫。
-  - 應用程式（UEFI_APPLICATION）：像一般 C 程式，跑完就結束。
-    本檔是應用程式，所以進入點叫 UefiMain，有點像 C 的 main()。
-    （進入點名稱在 .inf 裡用 ENTRY_POINT 指定。）
+  【跟 BootTimeTraceExport 怎麼選？】
+    要學交棒、寫 boot-trace.csv 到 SD → 用 Export（不呼叫 EBS）。
+    要量「含 ExitBootServices 的完整大區間」→ 用 Dump（會 EBS，難再寫 SD）。
 
-  【整體流程（UefiMain 做的事）】
-    1. BootTimeBdsMarkLoadPathAtAppEntry()：記一個時間點，
-       用來算「ReadyToBoot → 本程式開始執行」花了多久（載入應用程式的時間）
-    2. 依序印出四類資料：Summary、BDS細分、Hotspot排行榜、最後成功開機選項
-    3. 呼叫 ExitBootServices：觸發 Profiler 記下「最後一個階段」並從序列埠輸出
-    4. 之後 Boot Services 已不能用，程式停在無限迴圈（CpuDeadLoop）
+  【驅動 vs 應用】
+    DXE_DRIVER：載入後留下等 Event。
+    UEFI_APPLICATION：像 main()，跑完就結束；進入點 UefiMain。
 
-  【名詞對照（給只學過 C 的你）】
-  - NVRAM / UEFI Variable：韌體裡「關機後還在」的小倉庫（用名字＋GUID 存取的資料）。
-  - GetVariable：讀取；SetVariable：寫入（本檔只讀）。
-  - Print：UEFI 版 printf（輸出到螢幕）；L"..." 是寬字元字串（Unicode）。
-      常見格式：%Lu = UINT64；%u = 無號整數；%a = 窄字串（char *）；
-                %r = EFI_STATUS 轉成文字；%04x = 4 位十六進位補 0。
-  - CSV：逗號分隔的純文字格式，一行一筆資料。
-  - EFIAPI：UEFI 規定的呼叫慣例標記，進入點函式要寫。
-  - STATIC：等同 C 的 static，函式只在本 .c 內可見。
-  - IN / OUT：說明用空巨集，IN 表示輸入、OUT 表示函式會寫回結果。
-  - gRT / gBS：指向「執行期服務 / 開機服務」函式表的全域指標。
+  【UefiMain 步驟】
+    1) MarkLoadPathAtAppEntry：ReadyToBoot→本 App 的載入段
+    2) 印 Summary／BDS／Hotspot／LastBootOption（先 Protocol 再 NVRAM）
+    3) ExitBootServices → Profiler 補終點
+    4) CpuDeadLoop
+
+  【名詞】NVRAM＝名字+GUID 的小倉庫；Print＝寬字元輸出；gBS／gRT＝服務表。
   =====================================================================
 */
 
