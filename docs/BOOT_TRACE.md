@@ -4,7 +4,8 @@
 
 建置樹版本參考：`edk2-stable202602` + platforms `202603-before-platform-removals`。
 
-**最新實機原始檔：** [sd-results/trace-20261205-115223/boot-trace.csv](../sd-results/trace-20261205-115223/boot-trace.csv)
+**最新實機原始檔：** [sd-results/trace-20261207-094213/boot-trace.csv](../sd-results/trace-20261207-094213/boot-trace.csv)  
+（摘要：[SUMMARY.md](../sd-results/trace-20261207-094213/SUMMARY.md)；較早一輪：[trace-20261205-115223](../sd-results/trace-20261205-115223/boot-trace.csv)）
 
 ---
 
